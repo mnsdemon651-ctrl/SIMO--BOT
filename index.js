@@ -116,7 +116,7 @@ function safeSend(api, threadID, messageID, body, mood = "happy", extra = {}, ca
   return api.sendMessage(payload, threadID, (err, info) => {
     if (err) console.error("[SEND ERROR]", err.message || err);
     if (typeof callback === "function") callback(err, info);
-  }, messageID);
+  });
 }
 
 // ======================================================
