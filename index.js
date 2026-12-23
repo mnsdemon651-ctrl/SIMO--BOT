@@ -115,10 +115,15 @@ function safeSend(api, threadID, messageID, body, mood = "happy", extra = {}, ca
   const hasAttachment = extra && extra.attachment;
   const payload = hasAttachment ? { body: formatted, attachment: extra.attachment } : formatted;
 
-  return api.sendMessage(payload, tid, (err, info) => {
-    if (err) console.error("[SEND ERROR]", err.message || err);
-    if (typeof callback === "function") callback(err, info);
-  });
+  try {
+    return api.sendMessage(payload, tid, (err, info) => {
+      if (err) console.error("[SEND ERROR]", err.message || err);
+      if (typeof callback === "function") callback(err, info);
+    });
+  } catch (err) {
+    console.error("[SAFE_SEND CATCH]", err && err.message ? err.message : err);
+    if (typeof callback === "function") callback(err, null);
+  }
 }
 
 // ======================================================
