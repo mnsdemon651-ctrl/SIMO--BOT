@@ -1,6 +1,7 @@
 const fs = require("fs");
 const express = require("express");
-const login = require("ws3-fca");
+const { login } = require("ws3-fca");
+
 
 // ======================================================
 // 1) خادم ويب بسيط لكي تعمل الاستضافة المجانية (Render)
