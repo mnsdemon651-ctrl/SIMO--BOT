@@ -1,5 +1,20 @@
 const fs = require("fs");
+const express = require("express");
 const login = require("fca-unofficial");
+
+// ======================================================
+// 1) خادم ويب بسيط لكي تعمل الاستضافة المجانية (Render)
+// ======================================================
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get("/", (req, res) => {
+  res.send("SIMO BOT is alive and running! ✅");
+});
+
+app.listen(PORT, () => {
+  console.log(`🌐 خادم الويب شغّال على المنفذ ${PORT}`);
+});
 
 // اسم البوت
 const BOT_NAME = "SIMO BOT";
@@ -12,8 +27,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/login/device-based/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.895Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "sb",
@@ -21,8 +36,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "ps_l",
@@ -30,8 +45,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "ps_n",
@@ -39,8 +54,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "vpd",
@@ -48,17 +63,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
-    },
-    {
-        "key": "c_user",
-        "value": "61584163169272",
-        "domain": "facebook.com",
-        "path": "/",
-        "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "pas",
@@ -66,26 +72,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
-    },
-    {
-        "key": "xs",
-        "value": "39%3AqmbC2MB71PTr_A%3A2%3A1795546397%3A-1%3A-1%3A%3AAc15gwgltuaFsNmJlJ-y9w0lsZY3BaNQkm84atmJkg",
-        "domain": "facebook.com",
-        "path": "/",
-        "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
-    },
-    {
-        "key": "m_pixel_ratio",
-        "value": "2",
-        "domain": "facebook.com",
-        "path": "/",
-        "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "datr",
@@ -93,26 +81,8 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
-    },
-    {
-        "key": "wd",
-        "value": "360x688",
-        "domain": "facebook.com",
-        "path": "/",
-        "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
-    },
-    {
-        "key": "fr",
-        "value": "1DiISitMGGWD1gYSH.AWcJnRymHDwXt3A9FFcTORH6w30iv12VRM_uKR2Njn8RAX6wzQU.BrBd0h..AAA.0.0.BrK-lr.AWfnFx1GY5HYtDcDed54ZCzR0ms",
-        "domain": "facebook.com",
-        "path": "/",
-        "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "locale",
@@ -120,33 +90,77 @@ const BOT_NAME = "SIMO BOT";
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
+    },
+    {
+        "key": "m_pixel_ratio",
+        "value": "2",
+        "domain": "facebook.com",
+        "path": "/",
+        "hostOnly": false,
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
+    },
+    {
+        "key": "wd",
+        "value": "360x800",
+        "domain": "facebook.com",
+        "path": "/",
+        "hostOnly": false,
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
+    },
+    {
+        "key": "c_user",
+        "value": "61584163169272",
+        "domain": "facebook.com",
+        "path": "/",
+        "hostOnly": false,
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
+    },
+    {
+        "key": "xs",
+        "value": "21%3AyrHQl8ibBWF0uA%3A2%3A1798052298%3A-1%3A-1",
+        "domain": "facebook.com",
+        "path": "/",
+        "hostOnly": false,
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
+    },
+    {
+        "key": "fr",
+        "value": "1DiISitMGGWD1gYSH.AWdeaqvGhTqscmJ1YHjcbFy51tPfEQUfRECieXRJIxmKlSMldiQ.BrBd0h..AAA.0.0.BrLBnV.AWd3962Ox1Qd2xmf76ztiYEJxQY",
+        "domain": "facebook.com",
+        "path": "/",
+        "hostOnly": false,
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "fbl_st",
-        "value": "101215669%3BT%3A29967331",
+        "value": "101026172%3BT%3A29967538",
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     },
     {
         "key": "wl_cbv",
-        "value": "v2%3Bclient_version%3A3404%3Btimestamp%3A1798039915",
+        "value": "v2%3Bclient_version%3A3405%3Btimestamp%3A1798052309",
         "domain": "facebook.com",
         "path": "/",
         "hostOnly": false,
-        "creation": "2026-12-23T15:32:07.896Z",
-        "lastAccessed": "2026-12-23T15:32:07.896Z"
+        "creation": "2026-12-23T18:58:59.922Z",
+        "lastAccessed": "2026-12-23T18:58:59.922Z"
     }
 ]
-// 1) ضع ملف appstate.json في نفس مجلد index.js
-// 2) أو غيّر المسار بالأسفل إذا كان في مجلد آخر
-// 3) أو ضع محتواه في متغير البيئة APPSTATE_JSON بالاستضافة
+// على Render ضع محتوى appstate.json داخل Environment Variable
+// باسم: APPSTATE_JSON
 // ======================================================
-const APPSTATE_PATH = "./appstate.json"; // ⬅️ ضع ملف الحساب هنا
+const APPSTATE_PATH = "./appstate.json";
 
 let appState;
 try {
@@ -156,7 +170,7 @@ try {
     appState = JSON.parse(fs.readFileSync(APPSTATE_PATH, "utf8"));
   }
 } catch (error) {
-  console.error("\x1b[31m❌ خطأ: لم يتم العثور على appstate.json أو محتواه غير صحيح!\x1b[0m");
+  console.error("\x1b[31m❌ خطأ: لم يتم العثور على APPSTATE_JSON أو أن صيغته غير صحيحة!\x1b[0m");
   process.exit(1);
 }
 
@@ -285,11 +299,9 @@ login({ appState }, (err, api) => {
       if (!input) {
         return api.sendMessage("اكتب نصاً بعد الأمر، مثال:\n/زخرف SIMO BOT", threadID, messageID);
       }
-
       const lines = Object.values(styles).map((style) => {
         return `• ${style.name}: ${stylizeText(input, style.map)}`;
       });
-
       return api.sendMessage(`✨ زخرفة ${BOT_NAME}:\n\n${lines.join("\n")}`, threadID, messageID);
     }
 
