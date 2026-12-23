@@ -120,25 +120,10 @@ function safeSend(api, threadID, _messageID, body, mood = "happy", extra = {}, c
   const payload = hasAttachment ? { body: formatted, attachment: extra.attachment } : formatted;
 
   try {
-    const res = api.sendMessage(payload, tid, (err, info) => {
+    return api.sendMessage(payload, tid, (err, info) => {
       if (err) console.error("[SEND ERROR]", (err && err.message) || err);
       if (typeof callback === "function") callback(err, info);
     });
-
-    if (res && typeof res.then === "function") {
-      res.then(
-        (info) => {
-          if (typeof callback === "function") callback(null, info);
-        },
-        (e) => {
-          const msg = (e && e.message) || String(e);
-          if (!msg.includes("MessageID should be of type string")) {
-            console.error("[SEND PROMISE ERR]", msg);
-          }
-        }
-      );
-    }
-    return res;
   } catch (err) {
     console.error("[SAFE_SEND CATCH]", (err && err.message) || err);
     if (typeof callback === "function") callback(err, null);
@@ -510,4 +495,14 @@ login({ appState }, (err, api) => {
 
     if (!text.startsWith(PREFIX)) return;
 
-    const parts = text.slice(PREFIX.length
+    const parts = text.slice(PREFIX.length).trim().split(/\s+/);
+    const command = (parts[0] || "").toLowerCase();
+    const args = parts.slice(1);
+
+    if (command === "بوت" || command === "ping") {
+      return safeSend(api, threadID, messageID, `${BOT_NAME_AR} شغّال 100%`, "happy");
+    }
+
+    return safeSend(api, threadID, messageID, "أمر غير معروف، اكتب /اوامر", "judge");
+  });
+});
