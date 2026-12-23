@@ -7,7 +7,6 @@
   },
   "dependencies": {
     "express": "^4.19.2",
-    "fca-unofficial": "^1.4.0"
+    "fca-unofficial": "*"
   }
 }
-
