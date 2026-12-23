@@ -109,11 +109,13 @@ function frameText(body, mood = "happy") {
 }
 
 function safeSend(api, threadID, messageID, body, mood = "happy", extra = {}, callback = null) {
-  const payload = {
-    body: frameText(body, mood),
-    ...(extra || {})
-  };
-  return api.sendMessage(payload, threadID, (err, info) => {
+  if (!threadID) return;
+  const tid = String(threadID);
+  const formatted = frameText(body, mood);
+  const hasAttachment = extra && extra.attachment;
+  const payload = hasAttachment ? { body: formatted, attachment: extra.attachment } : formatted;
+
+  return api.sendMessage(payload, tid, (err, info) => {
     if (err) console.error("[SEND ERROR]", err.message || err);
     if (typeof callback === "function") callback(err, info);
   });
