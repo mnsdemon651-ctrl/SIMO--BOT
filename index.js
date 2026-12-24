@@ -38,10 +38,10 @@ app.listen(PORT, () => {
   console.log(`🌐 خادم الويب شغّال على المنفذ ${PORT}`);
 });
 
-const BOT_VERSION = "v3.4.0-AR-DECOR";
+const BOT_VERSION = "v3.5.0-AR-CLEAN";
 const BOT_NAME = "𝑹𝑰𝒁𝑬 𝑩𝑶𝑻";
 const BOT_NAME_AR = "ريـزي بـوت";
-const BOT_HEADER = "✱❀ ريـزي بـوت 𝑹𝑰𝒁𝑬 𝑩𝑶𝑻 ❀";
+const BOT_HEADER = "❀ ࢪيـزي بـوت 𝑹𝑰𝒁𝑬 𝑩𝑶𝑻 ❀";
 const DECOR_DIVIDER = "❦ ══════•⊰❂⊱•══════ ❦";
 const APPSTATE_PATH = path.join(process.cwd(), "appstate.json");
 const ASSETS_DIR = path.join(process.cwd(), "assets");
@@ -135,9 +135,7 @@ function ensureDataDir() {
 function loadJsonFile(filePath) {
   ensureDataDir();
   try {
-    if (fs.existsSync(filePath)) {
-      return JSON.parse(fs.readFileSync(filePath, "utf8"));
-    }
+    if (fs.existsSync(filePath)) return JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch (_) {}
   return {};
 }
@@ -181,6 +179,7 @@ function getUser(uid) {
   return store[k];
 }
 
+// متجر الألقاب الفخمة (+31 لقب)
 const TITLES_SHOP = [
   { id: 1, name: "صائد الكنوز", price: 1500, atk: 8, def: 4 },
   { id: 2, name: "فارس الظلام", price: 2500, atk: 12, def: 6 },
@@ -215,6 +214,7 @@ const TITLES_SHOP = [
   { id: 31, name: "أسطورة ما وراء الحدود", price: 1100000, atk: 650, def: 560 }
 ];
 
+// متجر الأسلحة الفخمة
 const WEAPONS_SHOP = [
   { id: 1, key: "ump", name: "رشاش UMP", price: 8500, power: 45 },
   { id: 2, key: "abyss_blade", name: "نصل الهاوية", price: 22000, power: 95 },
@@ -222,6 +222,7 @@ const WEAPONS_SHOP = [
   { id: 4, key: "emerald_reaper", name: "منجل الزمرد", price: 135000, power: 360 }
 ];
 
+// متجر الدروع الفخمة
 const SHIELDS_SHOP = [
   { id: 1, key: "sky_heart", name: "القلب السماوي", price: 16000, protectPct: 25, hours: 3, power: 50 },
   { id: 2, key: "dark_shield", name: "درع الظلام", price: 48000, protectPct: 60, hours: 4, power: 130 },
@@ -229,10 +230,9 @@ const SHIELDS_SHOP = [
 ];
 
 const JOBS_LIST = [
-  { id: 1, name: "منظف حمامات", payMin: 400, payMax: 900 },
-  { id: 2, name: "نجار", payMin: 1200, payMax: 2400 },
-  { id: 3, name: "حداد أسلحة", payMin: 2800, payMax: 4500 },
-  { id: 4, name: "مستكشف مغارات", payMin: 5000, payMax: 8500 }
+  { id: 1, name: "منجم السعودية 𝐒𝐀𝐔𝐃𝐈 𝐀𝐑𝐀𝐁𝐈𝐀 (🇸🇦)", payMin: 600, payMax: 1500 },
+  { id: 2, name: "حداد أسلحة", payMin: 2800, payMax: 4500 },
+  { id: 3, name: "مستكشف مغارات", payMin: 5000, payMax: 8500 }
 ];
 
 function calcPower(u) {
@@ -288,6 +288,12 @@ function updateFarm(u) {
   }
 }
 
+function wealthStatus(balance) {
+  if (balance >= 50000) return "غني";
+  if (balance >= 10000) return "متوسط";
+  return "فقير";
+}
+
 function formatDuration(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(totalSec / 3600);
@@ -296,6 +302,7 @@ function formatDuration(ms) {
   return `${h}س ${m}د ${s}ث`;
 }
 
+// ==================== حالات ومواقيت الصلاة والأذكار ====================
 const PRAYER_TIMES = {
   الجزائر: "الفجر 06:05 | الظهر 13:05 | العصر 15:40 | المغرب 18:05 | العشاء 19:30",
   المغرب: "الفجر 06:25 | الظهر 13:25 | العصر 16:00 | المغرب 18:25 | العشاء 19:48",
@@ -304,7 +311,32 @@ const PRAYER_TIMES = {
   ليبيا: "الفجر 06:00 | الظهر 12:48 | العصر 15:25 | المغرب 17:45 | العشاء 19:08"
 };
 
+const MORNING_ADHKAR = [
+  "1_آية الكرسي (1)",
+  "2_الإخلاص والفلق والناس (3)",
+  "3_أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له (1)",
+  "4_اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور (1)",
+  "5_سبحان الله وبحمده (100)",
+  "6_لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير (10)",
+  "7_أستغفر الله وأتوب إليه (100)",
+  "8_رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً (3)"
+];
+
+const EVENING_ADHKAR = [
+  "1_آية الكرسي (1)",
+  "2_الإخلاص والفلق والناس (3)",
+  "3_أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له (1)",
+  "4_اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير (1)",
+  "5_سبحان الله وبحمده (100)",
+  "6_لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير (10)",
+  "7_أستغفر الله وأتوب إليه (100)",
+  "8_رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً (3)"
+];
+
 const guessGames = new Map();
+const rpsGames = new Map();
+const xoGames = new Map();
+const quizGames = new Map();
 const seenMessages = new Set();
 const mutedThreads = new Set();
 const bannedByThread = new Map();
@@ -324,17 +356,11 @@ function getBanSet(tid) {
   return bannedByThread.get(k);
 }
 
-function formatBox(title, bodyLines = [], mood = "happy") {
-  const faces = {
-    happy: ["(⁠≧⁠▽⁠≦⁠)", "(⁠⁠╹⁠▽⁠╹⁠⁠)", "(≡^∇^≡)"],
-    sad: ["(´・д・｀)"],
-    judge: ["(눈‸눈)"]
-  };
-  const face = (faces[mood] || faces.happy)[Math.floor(Math.random() * 3)];
+function formatBox(title, bodyLines = []) {
   return [
     BOT_HEADER,
+    `✱${title}✱`,
     DECOR_DIVIDER,
-    `✱ ${title} ✱ ${face}`,
     ...(Array.isArray(bodyLines) ? bodyLines : [String(bodyLines)])
   ].join("\n");
 }
@@ -365,6 +391,15 @@ function safeUnlink(filePath) {
   } catch (_) {}
 }
 
+function resolveRezeImagePath() {
+  const candidates = ["reze.png", "reze.jpg", "reze.webp"];
+  for (const name of candidates) {
+    const full = path.join(ASSETS_DIR, name);
+    if (fs.existsSync(full)) return full;
+  }
+  return null;
+}
+
 function normalizeText(str) {
   return (str || "")
     .trim()
@@ -387,27 +422,11 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function decorateText(input) {
-  const txt = String(input || "").trim();
-  const arJoined = txt.split(/\s+/).join("ـ");
-  const enFancy = txt
-    .replace(/[aA]/g, "𝔸")
-    .replace(/[bB]/g, "𝔹")
-    .replace(/[cC]/g, "ℂ")
-    .replace(/[dD]/g, "𝔻")
-    .replace(/[eE]/g, "𝔼")
-    .replace(/[rR]/g, "ℝ")
-    .replace(/[zZ]/g, "ℤ");
-  return [
-    `✦ ${txt} ✦`,
-    `❖ ــ ${arJoined} ــ ❖`,
-    `♛ ${enFancy} ♛`
-  ];
-}
-
+// ==================== القوالب المنظّمة (بدون قسم المطورين) ====================
 function mainMenuText() {
   return [
     BOT_HEADER,
+    `✱اوامــر ${BOT_NAME}✱`,
     DECOR_DIVIDER,
     "",
     "1_زخرفة 𝐃𝐄𝐂𝐎𝐑 (✨)",
@@ -420,116 +439,79 @@ function mainMenuText() {
     "",
     "5_اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍 (👑)",
     "",
-    "6ـالمطورين 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑𝐒 (💻)",
-    "",
     "إن أردت رؤية الأوامر أرسل اي رقم✨"
   ].join("\n");
 }
 
 function categoryMenuText(num) {
-  const n = String(num).replace("ـ", "_");
+  const n = String(num).trim();
   if (n === "1") {
-    return formatBox("1_زخرفة 𝐃𝐄𝐂𝐎𝐑 (✨)", [
-      "• /زخرفة + نص : زخرفة عربية وإنجليزية وتطويل",
-      "• /ألقاب [1-2] : متجر الألقاب المزخرفة",
-      "• /تغيير_اسم + اسم : تغيير اسمك في النظام"
+    return formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", [
+      "1_زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑 (✨) — /تغيير_اسم + الاسم",
+      "2_زخرفة عربي 𝐀𝐑𝐀𝐁𝐈𝐂 𝐃𝐄𝐂𝐎𝐑 (🖋️) — /زخرفة + النص",
+      "3_زخرفة انجليزي 𝐄𝐍𝐆𝐋𝐈𝐒𝐇 𝐃𝐄𝐂𝐎𝐑 (🔤) — /زخرفة + النص",
+      "4_خطوط 𝐅𝐎𝐍𝐓𝐒 (✍️)",
+      "5_رموز 𝐒𝐘𝐌𝐁𝐎𝐋𝐒 (⭐)"
     ]);
   }
   if (n === "2") {
-    return formatBox("2_اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒 (🎮)", [
-      "• البرج: /برج /برج_ثنائي /انضمام /اختيار_قدرة /اختيار_مهارة /هجوم /قدرتي /مهارتي /جرعة /التالي /استراحة",
-      "• اقتصاد: /حسابي /عمل /هدية /تحويل /رهان /سطو /رشوة /إيداع /سحب /سرقة /مزرعة /ترقية /حصاد",
-      "• ألعاب وتصنيف: /تخمين /مبارزة /تصنيف_لفل /تصنيف_مال /تصنيف_قوة /شراءلقب /أسلحة /شراءسلاح /شراءدرع"
+    return formatBox("اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒", [
+      "1_حجرة ورقة مقص 𝐑𝐎𝐂𝐊 𝐏𝐀𝐏𝐄𝐑 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️) — /حجرة",
+      "2_تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑 (🔢) — /تخمين",
+      "3_اكس او 𝐗𝐎 (❌) — /اكس_او",
+      "4_اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒 (❓) — /اسئلة",
+      "5_نرد 𝐃𝐈𝐂𝐄 (🎲) — /نرد",
+      "6_نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄 (❤️) — /حب اسم1 + اسم2",
+      "7_البنك 𝐁𝐀𝐍𝐊 (🏦) — /حسابي /إيداع /سحب /تحويل /سرقة /سطو /رشوة /رهان",
+      "8_هدية يومية 𝐃𝐀𝐈𝐋𝐘 𝐆𝐈𝐅𝐓 (🎁) — /هدية",
+      "9_عمل يومي 𝐃𝐀𝐈𝐋𝐘 𝐖𝐎𝐑𝐊 (⛏️) — /عمل",
+      "10_البرج 100 طابق 𝐓𝐎𝐖𝐄𝐑 (🏰) — /برج /برج_ثنائي /انضمام /اختيار_قدرة /اختيار_مهارة /هجوم /قدرتي /مهارتي /جرعة /متجر_البرج /التالي /استراحة",
+      "11_المتاجر والقتال (⚔️) — /ألقاب /شراءلقب /أسلحة /شراءسلاح /شراءدرع /مبارزة",
+      "12_المزرعة والتصنيف (🌾) — /مزرعة /ترقية /حصاد /تصنيف_لفل /تصنيف_مال /تصنيف_قوة"
     ]);
   }
   if (n === "3") {
-    return formatBox("3_التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍 (🖼️)", [
-      "• /صورة + وصف : بحث وإرسال صور",
-      "• /بنترست + وصف : بحث صور بنترست",
-      "• /تيكتوك + وصف : بحث مقاطع تيك توك",
-      "• /ريزي + كلامك : دردشة مع ريزي"
+    return formatBox("التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍", [
+      "1_صورة 𝐏𝐇𝐎𝐓𝐎 (🖼️) — /صورة + وصف",
+      "2_خلفيات 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑𝐒 (🌌) — /خلفيات",
+      "3_انمي 𝐀𝐍𝐈𝐌𝐄 (🌸) — /انمي",
+      "4_افتار 𝐀𝐕𝐀𝐓𝐀𝐑 (👤) — /افتار",
+      "5_بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓 (📌) — /بنترست + وصف",
+      "6_تيك توك 𝐓𝐈𝐊𝐓𝐎𝐊 (🎬) — /تيكتوك + وصف",
+      "7_ريزي 𝐑𝐈𝐙𝐄 𝐂𝐇𝐀𝐓 (🌿) — /ريزي + كلامك"
     ]);
   }
   if (n === "4") {
-    return formatBox("4_اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑 (🕌)", [
-      "• /الصلاة : عرض مواقيت الصلاة للدول المعتمدة"
+    return formatBox("اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑", [
+      "1_مواقيت الصلاة 𝐏𝐑𝐀𝐘𝐄𝐑 𝐓𝐈𝐌𝐄𝐒 (🕌) — /الصلاة",
+      "2_الصلاة القادمة 𝐍𝐄𝐗𝐓 𝐏𝐑𝐀𝐘𝐄𝐑 (⏰)",
+      "3_أذكار الصباح 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌅) — /اذكار_الصباح",
+      "4_أذكار المساء 𝐄𝐕𝐄𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌙) — /اذكار_المساء",
+      "5_آية عشوائية 𝐑𝐀𝐍𝐃𝐎𝐌 𝐀𝐘𝐀𝐇 (📖) — /اية",
+      "6_حديث عشوائي 𝐑𝐀𝐍𝐃𝐎𝐌 𝐇𝐀𝐃𝐈𝐓𝐇 (🤲) — /حديث"
     ]);
   }
   if (n === "5") {
-    return formatBox("5_اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍 (👑)", [
-      "• /طرد /حظر /فكحظر /كتم /فككتم /تثبيت /حذف",
-      "• /منشن /منشنالكل /حمايةالاسم /حمايةالوصف /حمايةالصورة /حمايةالكنيات /إلغاء_البرج"
-    ]);
-  }
-  if (n === "6") {
-    return formatBox("6ـالمطورين 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑𝐒 (💻)", [
-      ...DEVELOPERS.map((d) => `• المطور: ${d.name} (${d.uid})`),
-      ...ADMINS.map((a) => `• الأدمن: ${a.name} (${a.uid})`),
-      "• /حالة_السيرفر : حالة التشغيل والنسخة",
-      "• /المجموعات : عرض المجموعات (للمطور فقط)"
+    return formatBox("اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍", [
+      "1_طرد 𝐊𝐈𝐂𝐊 (🚫) — /طرد",
+      "2_حظر 𝐁𝐀𝐍 (⛔) — /حظر",
+      "3_فك حظر 𝐔𝐍𝐁𝐀𝐍 (✅) — /فكحظر",
+      "4_كتم 𝐌𝐔𝐓𝐄 (🔇) — /كتم",
+      "5_فك كتم 𝐔𝐍𝐌𝐔𝐓𝐄 (🔊) — /فككتم",
+      "6_تثبيت 𝐏𝐈𝐍 (📌) — /تثبيت",
+      "7_حذف رسالة 𝐃𝐄𝐋𝐄𝐓𝐄 (🗑️) — /حذف",
+      "8_منشن الكل 𝐌𝐄𝐍𝐓𝐈𝐎𝐍 𝐀𝐋𝐋 (📢) — /منشنالكل",
+      "9_حماية الاسم 𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🛡️) — /حمايةالاسم",
+      "10_حماية الصورة 𝐏𝐇𝐎𝐓𝐎 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🖼️) — /حمايةالصورة",
+      "11_حماية الوصف 𝐃𝐄𝐒𝐂𝐑𝐈𝐏𝐓𝐈𝐎𝐍 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (📝) — /حمايةالوصف",
+      "12_حماية الكنيات 𝐍𝐈𝐂𝐊𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🏷️) — /حمايةالكنيات",
+      "13_إلغاء البرج 𝐂𝐀𝐍𝐂𝐄𝐋 𝐓𝐎𝐖𝐄𝐑 (🏰) — /إلغاء_البرج"
     ]);
   }
   return null;
 }
 
-function resolveRezeAssetDataUri() {
-  const candidates = ["reze.png", "reze.jpg", "reze.webp"];
-  for (const name of candidates) {
-    const full = path.join(ASSETS_DIR, name);
-    if (fs.existsSync(full)) {
-      const ext = name.endsWith(".png") ? "png" : name.endsWith(".webp") ? "webp" : "jpeg";
-      const b64 = fs.readFileSync(full).toString("base64");
-      return `data:image/${ext};base64,${b64}`;
-    }
-  }
-  return null;
-}
-
-function saveEmeraldCardSvg(title, lines, filePrefix = "card", badge = "REZE EMERALD") {
-  const esc = (s) =>
-    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const rezeUri = resolveRezeAssetDataUri();
-  const tspans = lines
-    .slice(0, 12)
-    .map((line, i) => `<tspan x="64" dy="${i === 0 ? 0 : 40}">${esc(line)}</tspan>`)
-    .join("");
-
-  const avatarBlock = rezeUri
-    ? `
-      <clipPath id="rezeClip"><circle cx="965" cy="360" r="160"/></clipPath>
-      <circle cx="965" cy="360" r="169" fill="none" stroke="#6ee7b7" stroke-width="5"/>
-      <image href="${rezeUri}" x="800" y="190" width="330" height="340" preserveAspectRatio="xMidYMin slice" clip-path="url(#rezeClip)"/>
-    `
-    : `
-      <circle cx="965" cy="360" r="160" fill="#064e3b" stroke="#6ee7b7" stroke-width="4"/>
-      <text x="965" y="348" text-anchor="middle" fill="#a7f3d0" font-size="36" font-weight="bold" font-family="Tahoma, sans-serif">REZE</text>
-    `;
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="720" viewBox="0 0 1240 720">
-  <defs>
-    <linearGradient id="emeraldBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#041813"/>
-      <stop offset="55%" stop-color="#0a3b2c"/>
-      <stop offset="100%" stop-color="#137547"/>
-    </linearGradient>
-  </defs>
-  <rect width="1240" height="720" rx="34" fill="url(#emeraldBg)"/>
-  <rect x="28" y="28" width="1184" height="664" rx="26" fill="none" stroke="#6ee7b7" stroke-opacity="0.45" stroke-width="3"/>
-  <rect x="64" y="64" width="270" height="42" rx="21" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
-  <text x="199" y="92" text-anchor="middle" fill="#d1fae5" font-size="20" font-weight="bold" font-family="Tahoma, sans-serif">${esc(badge)}</text>
-  <text x="64" y="160" fill="#ecfdf5" font-size="46" font-weight="bold" font-family="Tahoma, sans-serif">${esc(title)}</text>
-  <text x="64" y="225" fill="#a7f3d0" font-size="27" font-family="Tahoma, sans-serif">${tspans}</text>
-  ${avatarBlock}
-  <text x="64" y="658" fill="#6ee7b7" font-size="23" font-family="Tahoma, sans-serif">${esc(BOT_HEADER)}</text>
-</svg>`;
-  const dir = path.join(process.cwd(), "cache");
-  fs.mkdirSync(dir, { recursive: true });
-  const filePath = path.join(dir, `${Date.now()}_${filePrefix}.svg`);
-  fs.writeFileSync(filePath, svg, "utf8");
-  return filePath;
-}
-
+// ==================== لعبة البرج (100 طابق) ====================
 const TOWER_ABILITIES = [
   { id: "flame", name: "لهب الزمرد", desc: "يزيد ضرر الهجوم بنسبة 15%" },
   { id: "aegis", name: "درع الغابة", desc: "يقلل ضرر الوحوش بنسبة 20%" },
@@ -621,17 +603,11 @@ function formatTowerBattle(room) {
     `الخصم: ${e.name} | ❤️ ${e.hp}/${e.maxHp}`,
     ...playersLines,
     "الخيارات: /هجوم | /قدرتي | /مهارتي | /جرعة"
-  ], "happy");
-}
-
-function sendTowerCard(api, threadID, messageID, title, lines, mood = "happy") {
-  const card = saveEmeraldCardSvg(title, lines, "tower", "برج 100 طابق");
-  return safeSend(api, threadID, messageID, formatBox(title, lines, mood), { attachment: fs.createReadStream(card) }, () => safeUnlink(card));
+  ]);
 }
 
 function addTowerExp(p, expGain) {
   p.exp += expGain;
-  let levels = 0;
   while (p.level < 99 && p.exp >= p.level * 1000) {
     p.exp -= p.level * 1000;
     p.level += 1;
@@ -639,13 +615,11 @@ function addTowerExp(p, expGain) {
     p.maxEnergy += 10;
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
-    levels += 1;
   }
   if (p.level >= 99) {
     p.level = 99;
     p.exp = 0;
   }
-  return levels;
 }
 
 function handleTowerCommands(api, threadID, messageID, senderID, command, args, isAdminNow) {
@@ -654,19 +628,18 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
   let room = getTowerRoom(tid);
 
   if (["الغاءالبرج", "إلغاءالبرج", "إلغاء_البرج"].includes(command)) {
-    if (!isAdminNow) return safeSend(api, tid, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن والمطور فقط."], "judge"));
+    if (!isAdminNow) return safeSend(api, tid, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن فقط."]));
     towerRooms.delete(tid);
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["تم إلغاء غرفة البرج."], "happy"));
+    return safeSend(api, tid, messageID, formatBox("البرج", ["تم إلغاء غرفة البرج."]));
   }
 
   if (command === "برج" || command === "برجثنائي") {
     const mode = command === "برجثنائي" || args[0] === "2" ? 2 : 1;
-    const bankUser = getUser(uid);
     room = {
       mode,
       floor: 1,
-      players: [createTowerPlayer(uid, bankUser.name)],
+      players: [createTowerPlayer(uid, getUser(uid).name)],
       turnIndex: 0,
       enemy: spawnTowerEnemy(1),
       awaitingNext: false,
@@ -675,19 +648,19 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
     };
     towerRooms.set(tid, room);
     saveTowerRooms();
-    return sendTowerCard(api, tid, messageID, "بدء مغامرة البرج", [
+    return safeSend(api, tid, messageID, formatBox("بدء مغامرة البرج", [
       mode === 2 ? "وضع لاعبين — اكتب /انضمام للّاعب الثاني." : "وضع لاعب واحد — الطابق 1 جاهز.",
       "اختر: /اختيار_قدرة [flame|aegis|pulse] و /اختيار_مهارة [slash|heal|nova]"
-    ], "happy");
+    ]));
   }
 
   if (command === "انضمام") {
-    if (!room || room.mode !== 2 || room.players.length >= 2) return safeSend(api, tid, messageID, formatBox("البرج", ["لا يمكن الانضمام الآن."], "judge"));
-    if (room.players[0].uid === uid) return safeSend(api, tid, messageID, formatBox("البرج", ["أنت اللاعب الأول بالفعل."], "judge"));
+    if (!room || room.mode !== 2 || room.players.length >= 2) return safeSend(api, tid, messageID, formatBox("البرج", ["لا يمكن الانضمام الآن."]));
+    if (room.players[0].uid === uid) return safeSend(api, tid, messageID, formatBox("البرج", ["أنت اللاعب الأول بالفعل."]));
     room.players.push(createTowerPlayer(uid, getUser(uid).name));
     room.started = true;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["انضم اللاعب الثاني!"], "happy"));
+    return safeSend(api, tid, messageID, formatBox("البرج", ["انضم اللاعب الثاني!"]));
   }
 
   if (!room) return false;
@@ -695,50 +668,45 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
 
   if (["اختيارقدرة", "اختيار_قدرة"].includes(command)) {
     if (playerIdx === -1) return true;
-    const p = room.players[playerIdx];
     const chosen = TOWER_ABILITIES.find((a) => a.id === (args[0] || "").toLowerCase());
-    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: flame أو aegis أو pulse"], "judge"));
-    p.ability = chosen;
+    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: flame أو aegis أو pulse"]));
+    room.players[playerIdx].ability = chosen;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت قدرتك: ${chosen.name}`], "happy"));
+    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت قدرتك: ${chosen.name}`]));
   }
 
   if (["اختيارمهارة", "اختيار_مهارة"].includes(command)) {
     if (playerIdx === -1) return true;
-    const p = room.players[playerIdx];
     const chosen = TOWER_SKILLS.find((s) => s.id === (args[0] || "").toLowerCase());
-    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: slash أو heal أو nova"], "judge"));
-    p.skill = chosen;
+    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: slash أو heal أو nova"]));
+    room.players[playerIdx].skill = chosen;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت مهارتك: ${chosen.name}`], "happy"));
+    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت مهارتك: ${chosen.name}`]));
   }
 
-  if (["حالةالبرج", "حالة_البرج"].includes(command)) {
-    return safeSend(api, tid, messageID, formatTowerBattle(room));
-  }
+  if (["حالةالبرج", "حالة_البرج"].includes(command)) return safeSend(api, tid, messageID, formatTowerBattle(room));
 
   if (["متجرالبرج", "متجر_البرج"].includes(command)) {
-    if (!room.shopOpen) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["متجر البرج يظهر كل 5 طوابق."], "judge"));
-    const items = towerShopItems(room.floor).map((i) => `${i.id}. ${i.name} — ${i.cost} عملة برج`);
-    return sendTowerCard(api, tid, messageID, `متجر الطابق ${room.floor}`, items, "happy");
+    if (!room.shopOpen) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["متجر البرج يظهر كل 5 طوابق."]));
+    return safeSend(api, tid, messageID, formatBox(`متجر الطابق ${room.floor}`, towerShopItems(room.floor).map((i) => `${i.id}. ${i.name} — ${i.cost}`)));
   }
 
   if (["شراءبرج", "شراء_برج"].includes(command)) {
     if (!room.shopOpen || playerIdx === -1) return true;
     const p = room.players[playerIdx];
     const item = towerShopItems(room.floor).find((i) => i.id === Number(args[0]));
-    if (!item || p.towerCoins < item.cost) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["رصيد البرج غير كافٍ."], "sad"));
+    if (!item || p.towerCoins < item.cost) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["رصيد البرج غير كافٍ."]));
     p.towerCoins -= item.cost;
     if (item.type === "potion") p.potions += item.value;
     else if (item.type === "energy") p.energy = Math.min(p.maxEnergy, p.energy + item.value);
     else p.resources.push(item.value);
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("متجر البرج", [`تم شراء: ${item.name}`], "happy"));
+    return safeSend(api, tid, messageID, formatBox("متجر البرج", [`تم شراء: ${item.name}`]));
   }
 
   if (command === "التالي") {
-    if (!room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهِ المعركة الحالية أولاً."], "judge"));
-    if (room.floor >= 100) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهيت البرج!"], "happy"));
+    if (!room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهِ المعركة الحالية أولاً."]));
+    if (room.floor >= 100) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهيت البرج!"]));
     room.floor += 1;
     room.awaitingNext = false;
     room.shopOpen = room.floor % 5 === 0;
@@ -754,28 +722,28 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
       pl.energy = pl.maxEnergy;
     });
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["اكتملت الصحة والطاقة."], "happy"));
+    return safeSend(api, tid, messageID, formatBox("البرج", ["اكتملت الصحة والطاقة."]));
   }
 
   if (["هجوم", "قدرتي", "مهارتي", "جرعة"].includes(command)) {
-    if (room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["اكتب /التالي أو /استراحة."], "judge"));
+    if (room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["اكتب /التالي أو /استراحة."]));
     const active = room.players[room.turnIndex];
-    if (!active || active.uid !== uid) return safeSend(api, tid, messageID, formatBox("البرج", ["ليس دورك الآن!"], "judge"));
+    if (!active || active.uid !== uid) return safeSend(api, tid, messageID, formatBox("البرج", ["ليس دورك الآن!"]));
 
     let actionMsg = "";
     if (command === "جرعة") {
-      if (active.potions <= 0) return safeSend(api, tid, messageID, formatBox("البرج", ["لا تملك جرعات."], "sad"));
+      if (active.potions <= 0) return safeSend(api, tid, messageID, formatBox("البرج", ["لا تملك جرعات."]));
       active.potions -= 1;
       active.hp = Math.min(active.maxHp, active.hp + 45);
       actionMsg = `${active.name} استخدم جرعة (+45 HP).`;
     } else if (command === "قدرتي") {
-      if (!active.ability) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر قدرة بعد."], "judge"));
+      if (!active.ability) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر قدرة بعد."]));
       const dmg = Math.floor((18 + active.level * 5) * (active.ability.id === "flame" ? 1.15 : 1.0));
       room.enemy.hp = Math.max(0, room.enemy.hp - dmg);
       actionMsg = `${active.name} فعّل ${active.ability.name} (-${dmg}).`;
     } else if (command === "مهارتي") {
-      if (!active.skill) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر مهارة بعد."], "judge"));
-      if (active.energy < active.skill.cost) return safeSend(api, tid, messageID, formatBox("البرج", ["طاقتك غير كافية."], "sad"));
+      if (!active.skill) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر مهارة بعد."]));
+      if (active.energy < active.skill.cost) return safeSend(api, tid, messageID, formatBox("البرج", ["طاقتك غير كافية."]));
       active.energy -= active.skill.cost;
       if (active.skill.heal) {
         active.hp = Math.min(active.maxHp, active.hp + active.skill.heal);
@@ -809,7 +777,7 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
       room.awaitingNext = true;
       room.shopOpen = (room.floor + 1) % 5 === 0;
       saveTowerRooms();
-      return sendTowerCard(api, tid, messageID, "فوز في الطابق", [actionMsg, `+${expGain} EXP | +${coinGain} عملة`, "اكتب /التالي أو /استراحة"], "happy");
+      return safeSend(api, tid, messageID, formatBox("فوز في الطابق", [actionMsg, `+${expGain} EXP | +${coinGain} عملة`, "اكتب /التالي أو /استراحة"]));
     }
 
     const defMult = active.ability && active.ability.id === "aegis" ? 0.8 : 1.0;
@@ -827,6 +795,7 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
   return false;
 }
 
+// ==================== بحث الصور وريزي ====================
 async function searchImageUrl(query) {
   const clean = cleanQuery(query) || "anime";
   try {
@@ -843,35 +812,27 @@ async function searchImageUrl(query) {
 async function sendImageFromSearch(api, threadID, messageID, query, caption) {
   const clean = cleanQuery(query) || "anime";
   const foundUrl = await searchImageUrl(clean);
-  if (!foundUrl) {
-    return safeSend(api, threadID, messageID, formatBox(caption, [`لم أجد نتيجة لـ: ${clean}`], "sad"));
-  }
+  if (!foundUrl) return safeSend(api, threadID, messageID, formatBox(caption, [`لم أجد نتيجة لـ: ${clean}`]));
   const cacheDir = path.join(process.cwd(), "cache");
   fs.mkdirSync(cacheDir, { recursive: true });
   const tempPath = path.join(cacheDir, `${Date.now()}_img.jpg`);
   try {
     const imgRes = await axios.get(foundUrl, { responseType: "arraybuffer", timeout: 20000 });
     fs.writeFileSync(tempPath, Buffer.from(imgRes.data));
-    safeSend(api, threadID, messageID, formatBox(caption, [`🔍 ${clean}`], "happy"), { attachment: fs.createReadStream(tempPath) }, () => safeUnlink(tempPath));
+    safeSend(api, threadID, messageID, formatBox(caption, [`🔍 ${clean}`]), { attachment: fs.createReadStream(tempPath) }, () => safeUnlink(tempPath));
   } catch (_) {
     safeUnlink(tempPath);
-    safeSend(api, threadID, messageID, formatBox(caption, [foundUrl], "sad"));
+    safeSend(api, threadID, messageID, formatBox(caption, [foundUrl]));
   }
-}
-
-async function handleTikTokCommand(api, threadID, messageID, query) {
-  const q = cleanQuery(query);
-  if (!q) return safeSend(api, threadID, messageID, formatBox("تيك توك", ["اكتب: /تيكتوك + اسم المقطع"], "judge"));
-  return safeSend(api, threadID, messageID, formatBox("تيك توك", [`https://www.tiktok.com/search?q=${encodeURIComponent(q)}`], "happy"));
 }
 
 function rizeCuteReply(prompt) {
   const p = String(prompt || "").trim();
   if (!p) return "نعم يا قلبي؟ 🌿";
-  if (p.includes("مطور") || p.includes("صنعك")) return `أنا ${BOT_NAME_AR} ✨ مطوري Costa JK.`;
   return `بخصوص "${p}"، أنا هنا أساعدك 🌿`;
 }
 
+// ==================== مستمع البوت ====================
 function attachBotListeners(api) {
   try {
     api.setOptions({ listenEvents: true, selfListen: false, updatePresence: false });
@@ -923,6 +884,44 @@ function attachBotListeners(api) {
       const catMenu = categoryMenuText(text);
       if (catMenu) return safeSend(api, threadID, messageID, catMenu);
 
+      if (rpsGames.has(sessionKey) && ["1", "2", "3"].includes(text)) {
+        rpsGames.delete(sessionKey);
+        const choices = { 1: "حجرة 𝐑𝐎𝐂𝐊 (🪨)", 2: "ورقة 𝐏𝐀𝐏𝐄𝐑 (📄)", 3: "مقص 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)" };
+        const pChoice = Number(text);
+        const bChoice = Math.floor(Math.random() * 3) + 1;
+        let resText = "تعادل!";
+        if ((pChoice === 1 && bChoice === 3) || (pChoice === 2 && bChoice === 1) || (pChoice === 3 && bChoice === 2)) {
+          resText = "فزت! (+200 عملة)";
+          user.balance += 200;
+          saveStore();
+        } else if (pChoice !== bChoice) {
+          resText = "فاز البوت!";
+        }
+        return safeSend(api, threadID, messageID, formatBox("حجرة ورقة مقص", [`أنت: ${choices[pChoice]}`, `البوت: ${choices[bChoice]}`, resText]));
+      }
+
+      if (xoGames.has(sessionKey) && /^[1-9]$/.test(text)) {
+        const board = xoGames.get(sessionKey);
+        const idx = Number(text) - 1;
+        if (board[idx] !== " ") return safeSend(api, threadID, messageID, formatBox("اكس او 𝐗𝐎", ["المكان مشغول، اختر رقماً آخر."]));
+        board[idx] = "X";
+        const empty = board.map((v, i) => (v === " " ? i : -1)).filter((i) => i !== -1);
+        if (empty.length > 0) board[pickRandom(empty)] = "O";
+        if (board.every((v) => v !== " ")) xoGames.delete(sessionKey);
+        const view = `${board[0] || "1"} | ${board[1] || "2"} | ${board[2] || "3"}\n${board[3] || "4"} | ${board[4] || "5"} | ${board[5] || "6"}\n${board[6] || "7"} | ${board[7] || "8"} | ${board[8] || "9"}`;
+        return safeSend(api, threadID, messageID, formatBox("اكس او 𝐗𝐎", [view]));
+      }
+
+      if (quizGames.has(sessionKey) && ["1", "2", "3", "4"].includes(text)) {
+        quizGames.delete(sessionKey);
+        if (text === "2") {
+          user.balance += 10;
+          saveStore();
+          return safeSend(api, threadID, messageID, formatBox("اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒", ["إجابة صحيحة! طوكيو 🇯🇵 (+10 عملات)"]));
+        }
+        return safeSend(api, threadID, messageID, formatBox("اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒", ["إجابة خاطئة! الصحيحة: 2_طوكيو 𝐓𝐎𝐊𝐘𝐎"]));
+      }
+
       const gState = guessGames.get(sessionKey);
       if (gState && /^\d+$/.test(text)) {
         const num = Number(text);
@@ -931,9 +930,9 @@ function attachBotListeners(api) {
           user.balance += 400;
           addExpAndLevel(user, 150);
           saveStore();
-          return safeSend(api, threadID, messageID, formatBox("تخمين الرقم", [`صح! الرقم ${num} (+400)`], "happy"));
+          return safeSend(api, threadID, messageID, formatBox("تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑", [`صح! الرقم ${num} (+400 عملة)`]));
         }
-        return safeSend(api, threadID, messageID, formatBox("تخمين الرقم", [num < gState.target ? "أكبر ⬆️" : "أصغر ⬇️"], "judge"));
+        return safeSend(api, threadID, messageID, formatBox("تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑", [num < gState.target ? "أكبر ⬆️" : "أصغر ⬇️"]));
       }
       return;
     }
@@ -945,254 +944,350 @@ function attachBotListeners(api) {
     if (handleTowerCommands(api, threadID, messageID, senderID, command, args, isAdminNow)) return;
     if (["اوامر", "قائمة", "menu", "help", "بوت"].includes(command)) return safeSend(api, threadID, messageID, mainMenuText());
 
-    const catByCmd = categoryMenuText(command);
-    if (catByCmd) return safeSend(api, threadID, messageID, catByCmd);
+    // الأمر الوحيد للمطور (بدون أي قسم مطورين في القوائم)
+    if (command === "المطور") {
+      const dev = DEVELOPERS[0];
+      const imgPath = resolveRezeImagePath();
+      const body = formatBox("المطور", [`الاسم: ${dev.name}`, `الرابط: ${dev.url}`]);
+      if (imgPath) return safeSend(api, threadID, messageID, body, { attachment: fs.createReadStream(imgPath) });
+      return safeSend(api, threadID, messageID, body);
+    }
+
+    if (command === "حجرة") {
+      rpsGames.set(sessionKey, true);
+      return safeSend(api, threadID, messageID, formatBox("حجرة ورقة مقص 𝐑𝐎𝐂𝐊 𝐏𝐀𝐏𝐄𝐑 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒", [
+        "اختر واحداً:",
+        "1_حجرة 𝐑𝐎𝐂𝐊 (🪨)",
+        "2_ورقة 𝐏𝐀𝐏𝐄𝐑 (📄)",
+        "3_مقص 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)",
+        "أرسل الرقم الذي اخترته"
+      ]));
+    }
+
+    if (command === "تخمين") {
+      guessGames.set(sessionKey, { target: Math.floor(Math.random() * 100) + 1, tries: 0 });
+      return safeSend(api, threadID, messageID, formatBox("تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑", ["اخترت رقماً من 1 إلى 100 (🔢)", "خمن الرقم وأرسله"]));
+    }
+
+    if (["اكس_او", "اكساو", "xo"].includes(command)) {
+      xoGames.set(sessionKey, Array(9).fill(" "));
+      return safeSend(api, threadID, messageID, formatBox("اكس او 𝐗𝐎", [
+        "أنت 𝐗 (❌) وأنا 𝐎 (⭕)",
+        "1 | 2 | 3",
+        "4 | 5 | 6",
+        "7 | 8 | 9",
+        "أرسل رقم المكان الذي تريد اللعب فيه"
+      ]));
+    }
+
+    if (command === "اسئلة") {
+      quizGames.set(sessionKey, true);
+      return safeSend(api, threadID, messageID, formatBox("اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒", [
+        "الجواب الصحيح يأخذ 10 عملات في البنك (🪙)",
+        "ما هي عاصمة اليابان؟ (❓)",
+        "1_بكين 𝐁𝐄𝐈𝐉𝐈𝐍𝐆 (🇨🇳)",
+        "2_طوكيو 𝐓𝐎𝐊𝐘𝐎 (🇯🇵)",
+        "3_سيول 𝐒𝐄𝐎𝐔𝐋 (🇰🇷)",
+        "4_بانكوك 𝐁𝐀𝐍𝐆𝐊𝐎𝐊 (🇹🇭)",
+        "أرسل رقم الإجابة الصحيحة."
+      ]));
+    }
+
+    if (command === "نرد") {
+      const roll = Math.floor(Math.random() * 6) + 1;
+      return safeSend(api, threadID, messageID, formatBox("نرد 𝐃𝐈𝐂𝐄", ["رميت النرد لك (🎲)", `النتيجة: ${roll}`]));
+    }
+
+    if (command === "حب") {
+      const raw = args.join(" ");
+      const [a, b] = raw.split("+").map((s) => s.trim());
+      if (!a || !b) return safeSend(api, threadID, messageID, formatBox("نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄", ["مثال: /حب احمد + سارة"]));
+      const pct = Math.floor(Math.random() * 101);
+      return safeSend(api, threadID, messageID, formatBox("نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄", [`${a} ❤️ ${b}`, `النسبة: ${pct}%`]));
+    }
 
     if (command === "زخرفة" || command === "زخرف") {
       const raw = args.join(" ").trim();
-      if (!raw) return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", ["اكتب: /زخرفة + النص"], "judge"));
-      return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", decorateText(raw), "happy"));
+      if (!raw) return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", ["اكتب: /زخرفة + النص"]));
+      return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", [`✦ ${raw} ✦`, `❖ ــ ${raw.split(/\s+/).join("ـ")} ــ ❖`]));
+    }
+
+    if (["تغييرالاسم", "تغيير_اسم"].includes(command)) {
+      const newName = args.join(" ").trim();
+      if (!newName || newName.length > 24) return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", ["اكتب اسماً حتى 24 حرفاً."]));
+      user.name = newName;
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", [`تم التحديث: ${newName}`]));
     }
 
     if (["حالةالسيرفر", "حالة_السيرفر", "uptime"].includes(command)) {
-      return safeSend(api, threadID, messageID, formatBox("حالة السيرفر", [`مدة التشغيل: ${formatDuration(Date.now() - BOT_START_TIME)}`, `اللاعبون: ${Object.keys(store).length}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("حالة السيرفر", [`النسخة: ${BOT_VERSION}`, `مدة التشغيل: ${formatDuration(Date.now() - BOT_START_TIME)}`, `اللاعبون: ${Object.keys(store).length}`]));
     }
-    if (["تغييرالاسم", "تغيير_اسم"].includes(command)) {
-      const newName = args.join(" ").trim();
-      if (!newName || newName.length > 24) return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", ["اكتب اسماً حتى 24 حرفاً."], "judge"));
-      user.name = newName;
-      saveStore();
-      return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", [`تم التحديث: ${newName}`], "happy"));
-    }
-    if (command === "تخمين") {
-      guessGames.set(sessionKey, { target: Math.floor(Math.random() * 50) + 1, tries: 0 });
-      return safeSend(api, threadID, messageID, formatBox("تخمين الرقم", ["اخترت رقماً بين 1 و 50."], "happy"));
-    }
+
     if (command === "مبارزة") {
       const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
-      if (!targetId || String(targetId) === senderID) return safeSend(api, threadID, messageID, formatBox("المبارزة", ["رد على رسالة الخصم."], "judge"));
+      if (!targetId || String(targetId) === senderID) return safeSend(api, threadID, messageID, formatBox("المبارزة", ["رد على رسالة الخصم."]));
       const rival = getUser(targetId);
       const winner = calcPower(user) * Math.random() >= calcPower(rival) * Math.random() ? user : rival;
       winner.balance += 1200;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("المبارزة", [`🏆 الفائز: ${winner.name} (+1200)`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("المبارزة", [`🏆 الفائز: ${winner.name} (+1200)`]));
     }
-    if (command === "ريزي") return safeSend(api, threadID, messageID, formatBox("ريزي 🌿", [rizeCuteReply(args.join(" "))], "happy"));
+
+    if (command === "ريزي") return safeSend(api, threadID, messageID, formatBox("ريزي 🌿", [rizeCuteReply(args.join(" "))]));
     if (["صورة", "صور", "بنترست"].includes(command)) return sendImageFromSearch(api, threadID, messageID, args.join(" "), "صورة");
-    if (["تيكتوك", "tiktok"].includes(command)) return handleTikTokCommand(api, threadID, messageID, args.join(" "));
-    if (["الصلاة", "الصلاه", "مواقيت"].includes(command)) return safeSend(api, threadID, messageID, formatBox("مواقيت الصلاة", Object.entries(PRAYER_TIMES).map(([c, t]) => `${c}: ${t}`), "happy"));
-    if (command === "حسابي") return safeSend(api, threadID, messageID, formatBox("حالة اللاعب", [`${user.name} | Lv.${user.level}/99 | 💰 ${user.balance} | 🏦 ${user.vault}`], "happy"));
+    if (command === "خلفيات") return sendImageFromSearch(api, threadID, messageID, args.join(" ") || "wallpaper", "خلفيات 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑𝐒");
+    if (command === "انمي") return sendImageFromSearch(api, threadID, messageID, args.join(" ") || "anime", "انمي 𝐀𝐍𝐈𝐌𝐄");
+    if (command === "افتار") return sendImageFromSearch(api, threadID, messageID, args.join(" ") || "avatar", "افتار 𝐀𝐕𝐀𝐓𝐀𝐑");
+    if (["تيكتوك", "tiktok"].includes(command)) {
+      const q = cleanQuery(args.join(" "));
+      return safeSend(api, threadID, messageID, formatBox("تيك توك", [q ? `https://www.tiktok.com/search?q=${encodeURIComponent(q)}` : "اكتب: /تيكتوك + وصف"]));
+    }
+
+    if (["الصلاة", "الصلاه", "مواقيت"].includes(command)) {
+      return safeSend(api, threadID, messageID, formatBox("مواقيت الصلاة 𝐏𝐑𝐀𝐘𝐄𝐑 𝐓𝐈𝐌𝐄𝐒", Object.entries(PRAYER_TIMES).map(([c, t]) => `${c}: ${t}`)));
+    }
+    if (["اذكارالصباح", "اذكار_الصباح"].includes(command)) return safeSend(api, threadID, messageID, formatBox("أذكار الصباح 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌅)", MORNING_ADHKAR));
+    if (["اذكارالمساء", "اذكار_المساء"].includes(command)) return safeSend(api, threadID, messageID, formatBox("أذكار المساء 𝐄𝐕𝐄𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌙)", EVENING_ADHKAR));
+    if (command === "اية") return safeSend(api, threadID, messageID, formatBox("آية عشوائية 𝐑𝐀𝐍𝐃𝐎𝐌 𝐀𝐘𝐀𝐇 (📖)", ["﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾", "[الشرح: 6]"]));
+    if (command === "حديث") return safeSend(api, threadID, messageID, formatBox("حديث عشوائي 𝐑𝐀𝐍𝐃𝐎𝐌 𝐇𝐀𝐃𝐈𝐓𝐇 (🤲)", ["قال رسول الله ﷺ:", "«إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى»", "متفق عليه"]));
+
+    if (command === "حسابي") {
+      return safeSend(api, threadID, messageID, formatBox("البنك 𝐁𝐀𝐍𝐊", [
+        `رصيدك: ${user.balance} عملة (🪙)`,
+        `الخزنة: ${user.vault} عملة (🔐)`,
+        `حالتك: ${wealthStatus(user.balance)} (🏦)`
+      ]));
+    }
+
     if (command === "عمل") {
       const job = pickRandom(JOBS_LIST);
       const pay = Math.floor(Math.random() * (job.payMax - job.payMin + 1)) + job.payMin;
       user.balance += pay;
       addExpAndLevel(user, 200);
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("العمل", [`${job.name}: +${pay}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("عمل يومي 𝐃𝐀𝐈𝐋𝐘 𝐖𝐎𝐑𝐊", [
+        `عملت اليوم في ${job.name}`,
+        `حصلت على ${pay} عملة (🪙)`,
+        "تمت إضافتها إلى البنك 𝐁𝐀𝐍𝐊 (🏦)",
+        `رصيدك الآن: ${user.balance} عملة (🪙)`
+      ]));
     }
+
     if (command === "هدية") {
       const gift = Math.floor(Math.random() * 1500) + 500;
       user.balance += gift;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الهدية", [`+${gift}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("هدية يومية 𝐃𝐀𝐈𝐋𝐘 𝐆𝐈𝐅𝐓", [
+        `حصلت على ${gift} عملة (🎁)`,
+        "تمت إضافتها إلى البنك 𝐁𝐀𝐍𝐊 (🏦)",
+        `رصيدك الآن: ${user.balance} عملة (🪙)`
+      ]));
     }
+
     if (command === "تحويل") {
       const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
       const amt = Number(event.messageReply ? args[0] : args[1]);
-      if (!targetId || !amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("التحويل", ["بيانات أو رصيد غير صحيح."], "judge"));
+      if (!targetId || !amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("التحويل", ["بيانات أو رصيد غير صحيح."]));
       const recipient = getUser(targetId);
       user.balance -= amt;
       recipient.balance += amt;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("التحويل", [`تم تحويل ${amt} إلى ${recipient.name}.`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("التحويل", [`تم تحويل ${amt} إلى ${recipient.name}.`]));
     }
+
     if (command === "رهان") {
       const bet = Number(args[0]);
-      if (!bet || bet < 7000 || user.balance < bet) return safeSend(api, threadID, messageID, formatBox("الرهان", ["الحد الأدنى 7000."], "judge"));
+      if (!bet || bet < 7000 || user.balance < bet) return safeSend(api, threadID, messageID, formatBox("الرهان", ["الحد الأدنى 7000."]));
       const win = Math.random() < 0.42;
       user.balance += win ? bet : -bet;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الرهان", [win ? `ربحت ${bet}` : `خسرت ${bet}`], win ? "happy" : "sad"));
+      return safeSend(api, threadID, messageID, formatBox("الرهان", [win ? `ربحت ${bet}` : `خسرت ${bet}`]));
     }
+
     if (command === "سطو") {
       const ok = Math.random() < 0.45;
-      if (ok) { user.balance += 15000; saveStore(); return safeSend(api, threadID, messageID, formatBox("سطو", ["+15000"], "happy")); }
+      if (ok) { user.balance += 15000; saveStore(); return safeSend(api, threadID, messageID, formatBox("سطو", ["+15000"])); }
       user.jailUntil = Date.now() + 1800000;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("السجن", ["فشل السطو."], "sad"));
+      return safeSend(api, threadID, messageID, formatBox("السجن", ["فشل السطو."]));
     }
+
     if (command === "رشوة") {
       const bribe = Number(args[0]);
-      if (!bribe || user.balance < bribe) return safeSend(api, threadID, messageID, formatBox("الرشوة", ["مبلغ غير صحيح."], "judge"));
+      if (!bribe || user.balance < bribe) return safeSend(api, threadID, messageID, formatBox("الرشوة", ["مبلغ غير صحيح."]));
       user.balance -= bribe;
       user.jailUntil = 0;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الرشوة", ["خرجت من السجن."], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الرشوة", ["خرجت من السجن."]));
     }
+
     if (["ايداع", "إيداع"].includes(command)) {
       const amt = args[0] === "الكل" ? user.balance : Number(args[0]);
-      if (!amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."], "judge"));
+      if (!amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."]));
       user.balance -= amt;
       user.vault += amt;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الخزنة", [`تم إيداع ${amt}.`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الخزنة", [`تم إيداع ${amt}.`]));
     }
+
     if (command === "سحب") {
       const amt = args[0] === "الكل" ? user.vault : Number(args[0]);
-      if (!amt || amt <= 0 || user.vault < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."], "judge"));
+      if (!amt || amt <= 0 || user.vault < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."]));
       user.vault -= amt;
       user.balance += amt;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الخزنة", [`تم سحب ${amt}.`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الخزنة", [`تم سحب ${amt}.`]));
     }
+
     if (command === "سرقة") {
       const targetId = event.messageReply && String(event.messageReply.senderID || "");
-      if (!targetId || targetId === senderID) return safeSend(api, threadID, messageID, formatBox("السرقة", ["رد على رسالة الخصم."], "judge"));
+      if (!targetId || targetId === senderID) return safeSend(api, threadID, messageID, formatBox("السرقة", ["رد على رسالة الخصم."]));
       const target = getUser(targetId);
       const steal = Math.min(500, target.vault);
-      if (steal <= 0) return safeSend(api, threadID, messageID, formatBox("السرقة", ["الخزنة فارغة."], "judge"));
+      if (steal <= 0) return safeSend(api, threadID, messageID, formatBox("السرقة", ["الخزنة فارغة."]));
       target.vault -= steal;
       user.balance += steal;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("السرقة", [`سرقت ${steal}.`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("السرقة", [`سرقت ${steal}.`]));
     }
+
     if (command === "ألقاب" || command === "القاب") {
       const page = Number(args[0]) === 2 ? 2 : 1;
       const list = (page === 1 ? TITLES_SHOP.slice(0, 16) : TITLES_SHOP.slice(16)).map((t) => `${t.id}. ${t.name} — ${t.price}`);
-      return safeSend(api, threadID, messageID, formatBox(`الألقاب ${page}/2`, list, "happy"));
+      return safeSend(api, threadID, messageID, formatBox(`الألقاب ${page}/2`, list));
     }
+
     if (command === "شراءلقب") {
       const item = TITLES_SHOP.find((t) => t.id === Number(args[0]));
-      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الألقاب", ["رقم غير صحيح أو رصيد غير كافٍ."], "sad"));
+      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الألقاب", ["رقم غير صحيح أو رصيد غير كافٍ."]));
       user.balance -= item.price;
       if (!user.titles.includes(item.name)) user.titles.push(item.name);
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الألقاب", [`تم شراء ${item.name}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الألقاب", [`تم شراء ${item.name}`]));
     }
+
     if (command === "أسلحة" || command === "اسلحة") {
       return safeSend(api, threadID, messageID, formatBox("الأسلحة والدروع", [
         ...WEAPONS_SHOP.map((w) => `${w.id}. ${w.name} (${w.price})`),
         ...SHIELDS_SHOP.map((s) => `${s.id}. ${s.name} (${s.price})`)
-      ], "happy"));
+      ]));
     }
+
     if (["شراءسلاح", "شراء_سلاح"].includes(command)) {
       const item = WEAPONS_SHOP.find((w) => w.id === Number(args[0]));
-      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["تعذر الشراء."], "sad"));
+      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["تعذر الشراء."]));
       user.balance -= item.price;
       user.weapons.push(item.name);
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الترسانة", [`تم شراء ${item.name}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الترسانة", [`تم شراء ${item.name}`]));
     }
+
     if (["شراءدرع", "شراء_درع"].includes(command)) {
       const item = SHIELDS_SHOP.find((s) => s.id === Number(args[0]));
-      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["تعذر الشراء."], "sad"));
+      if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["تعذر الشراء."]));
       user.balance -= item.price;
       user.shields.push(item.name);
       user.shieldExpiresAt = Date.now() + item.hours * 3600000;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الترسانة", [`تم تفعيل ${item.name}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الترسانة", [`تم تفعيل ${item.name}`]));
     }
+
     if (command === "مزرعة") {
       if (!user.farm.owned) {
-        if (user.balance < 10000) return safeSend(api, threadID, messageID, formatBox("المزرعة", ["تحتاج 10000."], "judge"));
+        if (user.balance < 10000) return safeSend(api, threadID, messageID, formatBox("المزرعة", ["تحتاج 10000."]));
         user.balance -= 10000;
         user.farm = { owned: true, level: 1, lastCollect: Date.now(), accumulated: 0 };
         saveStore();
       }
-      return safeSend(api, threadID, messageID, formatBox("المزرعة", [`لفل ${user.farm.level} | مخزون ${user.farm.accumulated}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("المزرعة", [`لفل ${user.farm.level} | مخزون ${user.farm.accumulated}`]));
     }
+
     if (command === "ترقية") {
-      if (!user.farm.owned || user.farm.level >= 3) return safeSend(api, threadID, messageID, formatBox("المزرعة", ["لا يمكن الترقية."], "judge"));
+      if (!user.farm.owned || user.farm.level >= 3) return safeSend(api, threadID, messageID, formatBox("المزرعة", ["لا يمكن الترقية."]));
       const cost = user.farm.level === 1 ? 15000 : 30000;
-      if (user.balance < cost) return safeSend(api, threadID, messageID, formatBox("المزرعة", [`تحتاج ${cost}.`], "sad"));
+      if (user.balance < cost) return safeSend(api, threadID, messageID, formatBox("المزرعة", [`تحتاج ${cost}.`]));
       user.balance -= cost;
       user.farm.level += 1;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("المزرعة", [`لفل ${user.farm.level}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("المزرعة", [`لفل ${user.farm.level}`]));
     }
+
     if (command === "حصاد") {
       const gain = user.farm.accumulated || 0;
       user.farm.accumulated = 0;
       user.balance += gain;
       saveStore();
-      return safeSend(api, threadID, messageID, formatBox("الحصاد", [`+${gain}`], "happy"));
+      return safeSend(api, threadID, messageID, formatBox("الحصاد", [`+${gain}`]));
     }
+
     if (["تصنيف_لفل", "تصنيف_مال", "تصنيف_قوة"].includes(command)) {
       const entries = Object.values(store).map((u) => ({ name: u.name, level: u.level, wealth: u.balance + u.vault, power: calcPower(u) }));
       const key = command === "تصنيف_لفل" ? "level" : command === "تصنيف_مال" ? "wealth" : "power";
       entries.sort((a, b) => b[key] - a[key]);
-      return safeSend(api, threadID, messageID, formatBox("التصنيف", entries.slice(0, 10).map((e, i) => `${i + 1}. ${e.name}: ${e[key]}`), "happy"));
-    }
-
-    if (["المجموعات", "مجموعات"].includes(command)) {
-      if (!isDev(senderID)) return safeSend(api, threadID, messageID, formatBox("صلاحيات", ["هذا الأمر للمطور فقط."], "judge"));
-      if (typeof api.getThreadList !== "function") return safeSend(api, threadID, messageID, formatBox("المجموعات", ["غير مدعوم في نسخة FCA الحالية."], "sad"));
-      return api.getThreadList(20, null, ["INBOX", "PENDING"], (err, list) => {
-        if (err || !Array.isArray(list)) return safeSend(api, threadID, messageID, formatBox("المجموعات", ["تعذر جلب القائمة."], "sad"));
-        safeSend(api, threadID, messageID, formatBox("قائمة المجموعات", list.map((t, i) => `${i + 1}. ${t.name || "بدون اسم"} (${t.threadID})`), "happy"));
-      });
+      return safeSend(api, threadID, messageID, formatBox("التصنيف", entries.slice(0, 10).map((e, i) => `${i + 1}. ${e.name}: ${e[key]}`)));
     }
 
     const adminCommands = ["طرد", "حظر", "فكحظر", "كتم", "فككتم", "تثبيت", "حذف", "منشن", "منشنالكل", "حمايةالاسم", "حمايةالوصف", "حمايةالصورة", "حمايةالكنيات"];
     if (adminCommands.includes(command)) {
-      if (!isAdminNow) return safeSend(api, threadID, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن والمطور فقط."], "judge"));
+      if (!isAdminNow) return safeSend(api, threadID, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن فقط."]));
       if (command === "طرد") {
         const target = args[0] || (event.messageReply && event.messageReply.senderID);
-        if (!target || typeof api.removeUserFromGroup !== "function") return safeSend(api, threadID, messageID, formatBox("طرد", ["حدد المستخدم."], "judge"));
-        return api.removeUserFromGroup(target, threadID, (err) => safeSend(api, threadID, messageID, formatBox("طرد", [err ? "فشل الطرد." : "تم الطرد."], err ? "sad" : "happy")));
+        if (!target || typeof api.removeUserFromGroup !== "function") return safeSend(api, threadID, messageID, formatBox("طرد", ["حدد المستخدم."]));
+        return api.removeUserFromGroup(target, threadID, (err) => safeSend(api, threadID, messageID, formatBox("طرد", [err ? "فشل الطرد." : "تم الطرد."])));
       }
       if (command === "حظر") {
         const target = args[0] || (event.messageReply && event.messageReply.senderID);
-        if (!target) return safeSend(api, threadID, messageID, formatBox("حظر", ["حدد الآيدي."], "judge"));
+        if (!target) return safeSend(api, threadID, messageID, formatBox("حظر", ["حدد الآيدي."]));
         getBanSet(threadID).add(String(target));
         if (typeof api.removeUserFromGroup === "function") api.removeUserFromGroup(target, threadID, () => {});
-        return safeSend(api, threadID, messageID, formatBox("حظر", [`تم حظر ${target}.`], "judge"));
+        return safeSend(api, threadID, messageID, formatBox("حظر", [`تم حظر ${target}.`]));
       }
       if (command === "فكحظر") {
-        if (!args[0]) return safeSend(api, threadID, messageID, formatBox("فك حظر", ["أرسل الآيدي."], "judge"));
+        if (!args[0]) return safeSend(api, threadID, messageID, formatBox("فك حظر", ["أرسل الآيدي."]));
         getBanSet(threadID).delete(String(args[0]));
-        return safeSend(api, threadID, messageID, formatBox("فك حظر", [`تم فك الحظر عن ${args[0]}.`], "happy"));
+        return safeSend(api, threadID, messageID, formatBox("فك حظر", [`تم فك الحظر عن ${args[0]}.`]));
       }
-      if (command === "كتم") { mutedThreads.add(threadID); return safeSend(api, threadID, messageID, formatBox("كتم", ["تم كتم المجموعة."], "judge")); }
-      if (command === "فككتم") { mutedThreads.delete(threadID); return safeSend(api, threadID, messageID, formatBox("فك كتم", ["تم إلغاء الكتم."], "happy")); }
+      if (command === "كتم") { mutedThreads.add(threadID); return safeSend(api, threadID, messageID, formatBox("كتم", ["تم كتم المجموعة."])); }
+      if (command === "فككتم") { mutedThreads.delete(threadID); return safeSend(api, threadID, messageID, formatBox("فك كتم", ["تم إلغاء الكتم."])); }
       if (command === "تثبيت") {
         const targetMsg = (event.messageReply && event.messageReply.messageID) || messageID;
-        if (typeof api.pinMessage === "function") return api.pinMessage(targetMsg, threadID, (err) => safeSend(api, threadID, messageID, formatBox("تثبيت", [err ? "غير مدعوم." : "تم التثبيت."], err ? "sad" : "happy")));
-        return safeSend(api, threadID, messageID, formatBox("تثبيت", ["غير مدعوم."], "sad"));
+        if (typeof api.pinMessage === "function") return api.pinMessage(targetMsg, threadID, (err) => safeSend(api, threadID, messageID, formatBox("تثبيت", [err ? "غير مدعوم." : "تم التثبيت."])));
+        return safeSend(api, threadID, messageID, formatBox("تثبيت", ["غير مدعوم."]));
       }
       if (command === "حذف") {
         const targetMsg = event.messageReply && event.messageReply.messageID;
-        if (!targetMsg || typeof api.unsendMessage !== "function") return safeSend(api, threadID, messageID, formatBox("حذف", ["رد على رسالة."], "judge"));
-        return api.unsendMessage(targetMsg, (err) => safeSend(api, threadID, messageID, formatBox("حذف", [err ? "تعذر الحذف." : "تم الحذف."], err ? "sad" : "happy")));
+        if (!targetMsg || typeof api.unsendMessage !== "function") return safeSend(api, threadID, messageID, formatBox("حذف", ["رد على رسالة."]));
+        return api.unsendMessage(targetMsg, (err) => safeSend(api, threadID, messageID, formatBox("حذف", [err ? "تعذر الحذف." : "تم الحذف."])));
       }
       if (command === "منشن" || command === "منشنالكل") {
         if (typeof api.getThreadInfo !== "function") return;
         return api.getThreadInfo(threadID, (err, info) => {
           if (err || !info || !Array.isArray(info.participantIDs)) return;
           const mentions = info.participantIDs.map((id) => ({ tag: "@الكل", id: String(id) }));
-          api.sendMessage({ body: formatBox("منشن الكل", ["نداء للجميع!"], "happy"), mentions }, threadID);
+          api.sendMessage({ body: formatBox("منشن الكل", ["نداء للجميع!"]), mentions }, threadID);
         });
       }
       if (command === "حمايةالاسم") {
         const prot = getThreadProt(threadID);
-        if (prot.name) { prot.name = null; return safeSend(api, threadID, messageID, formatBox("حماية الاسم", ["تم الإيقاف."], "happy")); }
-        if (typeof api.getThreadInfo === "function") api.getThreadInfo(threadID, (err, info) => { prot.name = (info && info.threadName) || BOT_HEADER; safeSend(api, threadID, messageID, formatBox("حماية الاسم", [`تم التفعيل: ${prot.name}`], "happy")); });
+        if (prot.name) { prot.name = null; return safeSend(api, threadID, messageID, formatBox("حماية الاسم", ["تم الإيقاف."])); }
+        if (typeof api.getThreadInfo === "function") api.getThreadInfo(threadID, (err, info) => { prot.name = (info && info.threadName) || BOT_HEADER; safeSend(api, threadID, messageID, formatBox("حماية الاسم", [`تم التفعيل: ${prot.name}`])); });
         return;
       }
       if (command === "حمايةالوصف") {
         const prot = getThreadProt(threadID);
         prot.desc = prot.desc ? null : (args.join(" ") || `محمي بواسطة ${BOT_NAME_AR}`);
-        return safeSend(api, threadID, messageID, formatBox("حماية الوصف", [prot.desc ? `تم التفعيل: ${prot.desc}` : "تم الإيقاف."], "happy"));
+        return safeSend(api, threadID, messageID, formatBox("حماية الوصف", [prot.desc ? `تم التفعيل: ${prot.desc}` : "تم الإيقاف."]));
       }
       if (command === "حمايةالصورة" || command === "حمايةالكنيات") {
         const prot = getThreadProt(threadID);
         if (command === "حمايةالصورة") prot.photo = !prot.photo;
         else prot.nickname = !prot.nickname;
-        return safeSend(api, threadID, messageID, formatBox("حماية المجموعة", ["تم تحديث الحالة."], "happy"));
+        return safeSend(api, threadID, messageID, formatBox("حماية المجموعة", ["تم تحديث الحالة."]));
       }
     }
 
-    return safeSend(api, threadID, messageID, formatBox("تنبيه", ["أمر غير معروف، اكتب /اوامر."], "judge"));
+    return safeSend(api, threadID, messageID, formatBox("تنبيه", ["أمر غير معروف، اكتب /اوامر."]));
   });
 }
 
