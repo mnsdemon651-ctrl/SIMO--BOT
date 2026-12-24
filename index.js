@@ -2,11 +2,11 @@ const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
 const express = require("express");
-const fca = require("fca-unofficial");
+const fca = require("@dongdev/fca-unofficial");
 
 const login = typeof fca === "function" ? fca : fca && fca.login;
 if (typeof login !== "function") {
-  console.error("❌ تعذر العثور على دالة login في fca-unofficial");
+  console.error("❌ تعذر العثور على دالة login في @dongdev/fca-unofficial");
   process.exit(1);
 }
 
