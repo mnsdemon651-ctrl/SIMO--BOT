@@ -2,13 +2,6 @@ const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
 const express = require("express");
-const fca = require("@dongdev/fca-unofficial");
-
-const login = typeof fca === "function" ? fca : fca && fca.login;
-if (typeof login !== "function") {
-  console.error("❌ تعذر العثور على دالة login في @dongdev/fca-unofficial");
-  process.exit(1);
-}
 
 process.on("unhandledRejection", (reason) => {
   const msg = reason && reason.message ? reason.message : String(reason);
@@ -39,6 +32,30 @@ const BOT_NAME_AR = "ريزي بوت";
 const APPSTATE_PATH = path.join(process.cwd(), "appstate.json");
 const PREFIX = "/";
 
+function resolveFcaLogin() {
+  const candidates = [
+    process.env.FCA_PACKAGE,
+    "@dongdev/fca-unofficial",
+    "ws3-fca",
+    "fca-unofficial"
+  ].filter(Boolean);
+
+  for (const pkgName of candidates) {
+    try {
+      const mod = require(pkgName);
+      const fn = typeof mod === "function" ? mod : mod && mod.login;
+      if (typeof fn === "function") {
+        console.log(`✅ تم تحميل مكتبة FCA: ${pkgName}`);
+        return fn;
+      }
+    } catch (_) {}
+  }
+
+  return null;
+}
+
+const login = resolveFcaLogin();
+
 function loadAppState() {
   if (process.env.APPSTATE_JSON) {
     return JSON.parse(process.env.APPSTATE_JSON);
@@ -46,18 +63,14 @@ function loadAppState() {
   if (fs.existsSync(APPSTATE_PATH)) {
     return JSON.parse(fs.readFileSync(APPSTATE_PATH, "utf8"));
   }
-  throw new Error("APPSTATE_JSON and appstate.json are both missing");
+  return null;
 }
 
-let appState;
+let appState = null;
 try {
   appState = loadAppState();
-  if (!Array.isArray(appState) || appState.length === 0) {
-    throw new Error("appState must be a non-empty array");
-  }
 } catch (error) {
-  console.error("\x1b[31m❌ خطأ: APPSTATE_JSON أو appstate.json غير موجود أو غير صالح!\x1b[0m", error.message);
-  process.exit(1);
+  console.error("❌ خطأ في قراءة APPSTATE_JSON أو appstate.json:", error.message);
 }
 
 const guessGames = new Map();
@@ -518,12 +531,7 @@ async function handleCosplayReply(api, event) {
   safeSend(api, threadID, messageID, "⚠️ اكتب [صورة] أو [مقطع] فقط.", "judge");
 }
 
-login({ appState }, (err, api) => {
-  if (err) {
-    console.error("\x1b[31m❌ فشل تسجيل الدخول:\x1b[0m", err);
-    return;
-  }
-
+function attachBotListeners(api) {
   api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true });
   console.log(`\x1b[32m✅ ${BOT_NAME} (${BOT_NAME_AR}) شغّال ومتصل بنجاح!\x1b[0m`);
 
@@ -742,4 +750,18 @@ login({ appState }, (err, api) => {
 
     return safeSend(api, threadID, messageID, "أمر غير معروف، اكتب /اوامر", "judge");
   });
-});
+}
+
+if (!login) {
+  console.warn("⚠️ لم يتم العثور على أي مكتبة FCA مثبتة حالياً؛ السيرفر سيبقى شغالاً بدون إسقاط الحاوية.");
+} else if (!Array.isArray(appState) || appState.length === 0) {
+  console.warn("⚠️ APPSTATE_JSON أو appstate.json غير موجود أو غير صالح.");
+} else {
+  login({ appState }, (err, api) => {
+    if (err) {
+      console.error("\x1b[31m❌ فشل تسجيل الدخول:\x1b[0m", err);
+      return;
+    }
+    attachBotListeners(api);
+  });
+}
