@@ -4,18 +4,30 @@ const axios = require("axios");
 const express = require("express");
 const { login } = require("ws3-fca");
 
+// ======================================================
+// 0) حماية العملية من السقوط المفاجئ
+// ======================================================
 process.on("unhandledRejection", (reason) => {
+  const msg = reason && reason.message ? reason.message : String(reason);
+  if (msg.includes("MessageID should be of type string")) {
+    console.warn("[WS3-FCA WARNING]", msg);
+    return;
+  }
   console.error("[UNHANDLED REJECTION]", reason);
 });
 
+process.on("uncaughtException", (err) => {
+  console.error("[UNCAUGHT EXCEPTION]", (err && err.message) || err);
+});
+
 // ======================================================
-// 1) خادم ويب بسيط لكي تعمل الاستضافة المجانية (Render)
+// 1) خادم ويب بسيط لـ Render
 // ======================================================
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.get("/", (req, res) => {
-  res.send("RIZE BOT is alive and running! ✅");
+  res.status(200).send("RIZE BOT is alive and running! ✅");
 });
 
 app.listen(PORT, () => {
@@ -24,21 +36,30 @@ app.listen(PORT, () => {
 
 const BOT_NAME = "RIZE BOT";
 const BOT_NAME_AR = "ريزي بوت";
-const APPSTATE_PATH = "./appstate.json";
+const APPSTATE_PATH = path.join(process.cwd(), "appstate.json");
+const PREFIX = "/";
+
+function loadAppState() {
+  if (process.env.APPSTATE_JSON) {
+    return JSON.parse(process.env.APPSTATE_JSON);
+  }
+  if (fs.existsSync(APPSTATE_PATH)) {
+    return JSON.parse(fs.readFileSync(APPSTATE_PATH, "utf8"));
+  }
+  throw new Error("APPSTATE_JSON and appstate.json are both missing");
+}
 
 let appState;
 try {
-  if (process.env.APPSTATE_JSON) {
-    appState = JSON.parse(process.env.APPSTATE_JSON);
-  } else {
-    appState = JSON.parse(fs.readFileSync(APPSTATE_PATH, "utf8"));
+  appState = loadAppState();
+  if (!Array.isArray(appState) || appState.length === 0) {
+    throw new Error("appState must be a non-empty array");
   }
 } catch (error) {
-  console.error("\x1b[31m❌ خطأ: لم يتم العثور على APPSTATE_JSON أو أن صيغته غير صحيحة!\x1b[0m");
+  console.error("\x1b[31m❌ خطأ: APPSTATE_JSON أو appstate.json غير موجود أو غير صالح!\x1b[0m", error.message);
   process.exit(1);
 }
 
-const PREFIX = "/";
 const guessGames = new Map();
 const quizGames = new Map();
 const mathGames = new Map();
@@ -47,7 +68,7 @@ const cosplayReplies = new Map();
 const towerPlayers = new Map();
 
 // ======================================================
-// 2) الوجوه التعبيرية (Kaomoji) + الإطار الدائم
+// 2) الوجوه التعبيرية والتنسيق والإرسال الآمن
 // ======================================================
 const KAOMOJIS = {
   happy: ["(⁠・⁠∀⁠・⁠)", "(⁠⁠╹⁠▽⁠╹⁠⁠)", "(⁠≧⁠▽⁠≦⁠)", "(≡^∇^≡)"],
@@ -55,16 +76,11 @@ const KAOMOJIS = {
   judge: ["(눈‸눈)"]
 };
 
-function pickFace(mood = "happy") {
-  const pool = KAOMOJIS[mood] || KAOMOJIS.happy;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-
 const EN_BOLD_ITALIC = {
-  A:"𝑨",B:"𝑩",C:"𝑪",D:"𝑫",E:"𝑬",F:"𝑭",G:"𝑮",H:"𝑯",I:"𝑰",J:"𝑱",K:"𝑲",L:"𝑳",M:"𝑴",
-  N:"𝑵",O:"𝑶",P:"𝑷",Q:"𝑸",R:"𝑹",S:"𝑺",T:"𝑻",U:"𝑼",V:"𝑽",W:"𝑾",X:"𝑿",Y:"𝒀",Z:"𝒁",
-  a:"𝒂",b:"𝒃",c:"𝒄",d:"𝒅",e:"𝒆",f:"𝒇",g:"𝒈",h:"𝒉",i:"𝒊",j:"𝒋",k:"𝒌",l:"𝒍",m:"𝒎",
-  n:"𝒏",o:"𝒐",p:"𝒑",q:"𝒒",r:"𝒓",s:"𝒔",t:"𝒕",u:"𝒖",v:"𝒗",w:"𝒘",x:"𝒙",y:"𝒚",z:"𝒛"
+  A: "𝑨", B: "𝑩", C: "𝑪", D: "𝑫", E: "𝑬", F: "𝑭", G: "𝑮", H: "𝑯", I: "𝑰", J: "𝑱", K: "𝑲", L: "𝑳", M: "𝑴",
+  N: "𝑵", O: "𝑶", P: "𝑷", Q: "𝑸", R: "𝑹", S: "𝑺", T: "𝑻", U: "𝑼", V: "𝑽", W: "𝑾", X: "𝑿", Y: "𝒀", Z: "𝒁",
+  a: "𝒂", b: "𝒃", c: "𝒄", d: "𝒅", e: "𝒆", f: "𝒇", g: "𝒈", h: "𝒉", i: "𝒊", j: "𝒋", k: "𝒌", l: "𝒍", m: "𝒎",
+  n: "𝒏", o: "𝒐", p: "𝒑", q: "𝒒", r: "𝒓", s: "𝒔", t: "𝒕", u: "𝒖", v: "𝒗", w: "𝒘", x: "𝒙", y: "𝒚", z: "𝒛"
 };
 
 const NUM_DOUBLE = {
@@ -73,6 +89,11 @@ const NUM_DOUBLE = {
 };
 
 const HARAKAT_REGEX = /[\u064B-\u065F\u0670]/g;
+
+function pickFace(mood = "happy") {
+  const pool = KAOMOJIS[mood] || KAOMOJIS.happy;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 function stretchArabicWord(word) {
   const clean = word.replace(HARAKAT_REGEX, "");
@@ -113,21 +134,46 @@ function frameText(body, mood = "happy") {
 }
 
 function safeSend(api, threadID, _messageID, body, mood = "happy", extra = {}, callback = null) {
-  if (!threadID) return;
-  const tid = String(threadID);
+  if (!api || typeof api.sendMessage !== "function" || !threadID) return;
+
+  const tid = String(threadID).valueOf();
   const formatted = frameText(body, mood);
-  const hasAttachment = extra && extra.attachment;
-  const payload = hasAttachment ? { body: formatted, attachment: extra.attachment } : formatted;
+  const attachment = extra && extra.attachment ? extra.attachment : null;
+  const payload = attachment ? { body: formatted, attachment } : formatted;
 
   try {
-    return api.sendMessage(payload, tid, (err, info) => {
+    const res = api.sendMessage(payload, tid, (err, info) => {
       if (err) console.error("[SEND ERROR]", (err && err.message) || err);
       if (typeof callback === "function") callback(err, info);
     });
+
+    if (res && typeof res.catch === "function") {
+      res.catch((e) => {
+        const msg = (e && e.message) || String(e);
+        if (!msg.includes("MessageID should be of type string")) {
+          console.error("[SEND PROMISE ERR]", msg);
+        }
+      });
+    }
+    return res;
   } catch (err) {
     console.error("[SAFE_SEND CATCH]", (err && err.message) || err);
     if (typeof callback === "function") callback(err, null);
   }
+}
+
+function safeUnlink(filePath) {
+  try {
+    if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  } catch (_) {}
+}
+
+function normalizeText(str) {
+  return (str || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[إأآا]/g, "ا")
+    .replace(/ة/g, "ه");
 }
 
 // ======================================================
@@ -178,32 +224,7 @@ const questions = [
   { q: "ما هو الكوكب الملقب بالكوكب الأحمر؟", a: "المريخ" },
   { q: "كم عدد ألوان قوس قزح؟", a: "7" },
   { q: "ما هي عاصمة اليابان؟", a: "طوكيو" },
-  { q: "ما هو أكبر كوكب في المجموعة الشمسية؟", a: "المشتري" },
-  { q: "كم عدد أسنان الإنسان البالغ؟", a: "32" },
-  { q: "ما هو المعدن السائل في درجة حرارة الغرفة؟", a: "الزئبق" },
-  { q: "ما هي عاصمة مصر؟", a: "القاهرة" },
-  { q: "من هو مخترع المصباح الكهربائي؟", a: "إديسون" },
-  { q: "كم عدد أضلاع المثلث؟", a: "3" },
-  { q: "ما هو أطول نهر في العالم؟", a: "النيل" },
-  { q: "ما هي عاصمة فرنسا؟", a: "باريس" },
-  { q: "كم عدد لاعبي فريق كرة القدم في الملعب؟", a: "11" },
-  { q: "ما هو أضخم حيوان بحري؟", a: "الحوت الأزرق" },
-  { q: "ما هي عملة المملكة العربية السعودية؟", a: "الريال" },
-  { q: "ما هو الغاز الذي نتنفسه للبقاء على قيد الحياة؟", a: "الأكسجين" },
-  { q: "كم عدد ساعات اليوم الواحد؟", a: "24" },
-  { q: "ما هي عاصمة إسبانيا؟", a: "مدريد" },
-  { q: "ما هو أصلب معدن طبيعي على الأرض؟", a: "الألماس" },
-  { q: "كم عدد أركان الإسلام؟", a: "5" },
-  { q: "ما هي عاصمة المغرب؟", a: "الرباط" },
-  { q: "ما هو اسم صوت الأسد؟", a: "زئير" },
-  { q: "كم عدد شهور السنة الميلادية؟", a: "12" },
-  { q: "ما هي عاصمة تونس؟", a: "تونس" },
-  { q: "ما هو أكبر بلد عربي من حيث المساحة؟", a: "الجزائر" },
-  { q: "كم عدد أصابع اليد الواحدة؟", a: "5" },
-  { q: "ما هو الكوكب الأقرب إلى الشمس؟", a: "عطارد" },
-  { q: "ما هي لغة البرازيل الرسمية؟", a: "البرتغالية" },
-  { q: "من هو مؤلف سلسلة أنمي ناروتو؟", a: "كيشيموتو" },
-  { q: "ما هو اسم بطل أنمي هجوم العمالقة؟", a: "إيرين" }
+  { q: "ما هو أكبر كوكب في المجموعة الشمسية؟", a: "المشتري" }
 ];
 
 const riddles = [
@@ -256,17 +277,14 @@ const facts = [
 const scrambleWords = ["الجزائر", "البرمجة", "أنمي", "كمبيوتر", "مغامرة", "البرج", "الزعيم", "كرة", "ذكاء"];
 
 const styles = {
-  boldItalic: {
-    name: "مائل عريض (𝑵)",
-    map: EN_BOLD_ITALIC
-  },
+  boldItalic: { name: "مائل عريض (𝑵)", map: EN_BOLD_ITALIC },
   doubleStruck: {
     name: "مزدوج (𝕍)",
     map: {
-      A:"𝔸",B:"𝔹",C:"ℂ",D:"𝔻",E:"𝔼",F:"𝔽",G:"𝔾",H:"ℍ",I:"𝕀",J:"𝕁",K:"𝕂",L:"𝕃",M:"𝕄",
-      N:"ℕ",O:"𝕆",P:"ℙ",Q:"ℚ",R:"ℝ",S:"𝕊",T:"𝕋",U:"𝕌",V:"𝕍",W:"𝕎",X:"𝕏",Y:"𝕐",Z:"ℤ",
-      a:"𝕒",b:"𝕓",c:"𝕔",d:"𝕕",e:"𝕖",f:"𝕗",g:"𝕘",h:"𝕙",i:"𝕚",j:"𝕛",k:"𝕜",l:"𝕝",m:"𝕞",
-      n:"𝕟",o:"𝕠",p:"𝕡",q:"𝕢",r:"𝕣",s:"𝕤",t:"𝕥",u:"𝕦",v:"𝕧",w:"𝕨",x:"𝕩",y:"𝕪",z:"𝕫"
+      A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀", J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄",
+      N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ", S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
+      a: "𝕒", b: "𝕓", c: "𝕔", d: "𝕕", e: "𝕖", f: "𝕗", g: "𝕘", h: "𝕙", i: "𝕚", j: "𝕛", k: "𝕜", l: "𝕝", m: "𝕞",
+      n: "𝕟", o: "𝕠", p: "𝕡", q: "𝕢", r: "𝕣", s: "𝕤", t: "𝕥", u: "𝕦", v: "𝕧", w: "𝕨", x: "𝕩", y: "𝕪", z: "𝕫"
     }
   }
 };
@@ -275,14 +293,8 @@ function stylizeText(text, map) {
   return [...String(text)].map((ch) => map[ch] || ch).join("");
 }
 
-function safeUnlink(filePath) {
-  try {
-    if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  } catch (_) {}
-}
-
-function normalizeText(str) {
-  return (str || "").trim().toLowerCase().replace(/[إأآا]/g, "ا").replace(/ة/g, "ه");
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
 }
 
 // ======================================================
@@ -392,7 +404,7 @@ async function handleCosplayReply(api, event) {
       const files = Array.isArray(data) ? data.filter((f) => /\.(jpg|jpeg|png|gif)$/i.test(f.name)) : [];
       if (!files.length) return safeSend(api, threadID, messageID, "❌ لم يتم العثور على صور.", "sad");
 
-      const randomFile = files[Math.floor(Math.random() * files.length)];
+      const randomFile = pickRandom(files);
       tempImagePath = path.join(process.cwd(), "cache", `${Date.now()}_${randomFile.name}`);
       fs.mkdirSync(path.dirname(tempImagePath), { recursive: true });
       const imgRes = await axios.get(randomFile.download_url, { responseType: "arraybuffer", timeout: 20000 });
@@ -410,7 +422,7 @@ async function handleCosplayReply(api, event) {
         { attachment: fs.createReadStream(tempImagePath) },
         () => safeUnlink(tempImagePath)
       );
-    } catch (error) {
+    } catch (_) {
       safeUnlink(tempImagePath);
       safeSend(api, threadID, messageID, "❌ تعذر جلب الصورة الآن.", "sad");
     }
@@ -425,7 +437,7 @@ async function handleCosplayReply(api, event) {
       const files = Array.isArray(data) ? data.filter((f) => /\.mp4$/i.test(f.name)) : [];
       if (!files.length) return safeSend(api, threadID, messageID, "❌ لم يتم العثور على مقاطع.", "sad");
 
-      const randomFile = files[Math.floor(Math.random() * files.length)];
+      const randomFile = pickRandom(files);
       tempVideoPath = path.join(process.cwd(), "temp", `${Date.now()}_cosplay.mp4`);
       fs.mkdirSync(path.dirname(tempVideoPath), { recursive: true });
       const videoRes = await axios.get(randomFile.download_url, { responseType: "stream", timeout: 30000 });
@@ -450,7 +462,7 @@ async function handleCosplayReply(api, event) {
         safeUnlink(tempVideoPath);
         safeSend(api, threadID, messageID, "❌ فشل تحميل المقطع.", "sad");
       });
-    } catch (error) {
+    } catch (_) {
       safeUnlink(tempVideoPath);
       safeSend(api, threadID, messageID, "❌ تعذر تنزيل المقطع الآن.", "sad");
     }
@@ -481,14 +493,14 @@ login({ appState }, (err, api) => {
     if (!event || !event.body) return;
     if (event.type !== "message" && event.type !== "message_reply") return;
 
-    const text = event.body.trim();
+    const text = String(event.body).trim();
     const threadID = event.threadID;
     const messageID = event.messageID;
     const senderID = event.senderID;
 
     if (event.type === "message_reply" && event.messageReply) {
       const pending = cosplayReplies.get(event.messageReply.messageID);
-      if (pending && senderID === pending.author) {
+      if (pending && String(senderID) === String(pending.author)) {
         return handleCosplayReply(api, event);
       }
     }
@@ -496,11 +508,91 @@ login({ appState }, (err, api) => {
     if (!text.startsWith(PREFIX)) return;
 
     const parts = text.slice(PREFIX.length).trim().split(/\s+/);
-    const command = (parts[0] || "").toLowerCase();
+    const command = normalizeText(parts[0] || "");
     const args = parts.slice(1);
 
     if (command === "بوت" || command === "ping") {
       return safeSend(api, threadID, messageID, `${BOT_NAME_AR} شغّال 100%`, "happy");
+    }
+
+    if (command === "اوامر" || command === "help") {
+      return safeSend(
+        api,
+        threadID,
+        messageID,
+        [
+          "قائمة الأوامر الأساسية:",
+          "/بوت - فحص الحالة",
+          "/الوقت - مواقيت الدول",
+          "/نكتة - /حكمه - /معلومه",
+          "/صراحه - /تحدي - /لغز",
+          "/كوسبلاي - رد بـ صورة أو مقطع",
+          "/برج - بدء برج الـ 100 طابق"
+        ].join("\n"),
+        "happy"
+      );
+    }
+
+    if (command === "الوقت") {
+      return safeSend(api, threadID, messageID, buildWorldTimesText(), "happy");
+    }
+
+    if (command === "نكتة") return safeSend(api, threadID, messageID, pickRandom(jokes), "happy");
+    if (command === "حكمه" || command === "حكمة") return safeSend(api, threadID, messageID, pickRandom(quotes), "happy");
+    if (command === "معلومه" || command === "معلومة") return safeSend(api, threadID, messageID, pickRandom(facts), "happy");
+    if (command === "صراحه" || command === "صراحة") return safeSend(api, threadID, messageID, pickRandom(truthList), "judge");
+    if (command === "تحدي") return safeSend(api, threadID, messageID, pickRandom(dareList), "happy");
+    if (command === "لغز") {
+      const item = pickRandom(riddles);
+      return safeSend(api, threadID, messageID, `🧩 ${item.q}`, "judge");
+    }
+
+    if (command === "زخرف" && args.length) {
+      const styled = stylizeText(args.join(" "), styles.doubleStruck.map);
+      return safeSend(api, threadID, messageID, styled, "happy");
+    }
+
+    if (command === "كوسبلاي") {
+      return safeSend(
+        api,
+        threadID,
+        messageID,
+        "رد على هذه الرسالة بـ [صورة] أو [مقطع]",
+        "happy",
+        {},
+        (sendErr, info) => {
+          if (!sendErr && info && info.messageID) {
+            cosplayReplies.set(info.messageID, { author: senderID });
+          }
+        }
+      );
+    }
+
+    if (command === "برج") {
+      const key = String(senderID);
+      let player = towerPlayers.get(key);
+      if (!player) {
+        player = {
+          name: `لاعب ${key.slice(-4)}`,
+          level: 1,
+          exp: 0,
+          hp: 100,
+          maxHp: 100,
+          energy: 50,
+          maxEnergy: 50,
+          coins: 0,
+          resources: 0,
+          monstersDefeated: 0,
+          titles: [],
+          floor: 1,
+          monster: spawnMonster(1),
+          awaitingDecision: false
+        };
+        towerPlayers.set(key, player);
+      } else if (!player.monster) {
+        player.monster = spawnMonster(player.floor);
+      }
+      return safeSend(api, threadID, messageID, formatMonsterStatus(player), "happy");
     }
 
     return safeSend(api, threadID, messageID, "أمر غير معروف، اكتب /اوامر", "judge");
