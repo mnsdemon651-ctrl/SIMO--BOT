@@ -35,6 +35,7 @@ const PREFIX = "/";
 function resolveFcaLogin() {
   const candidates = [
     process.env.FCA_PACKAGE,
+    "fca-horizon-remastered",
     "@dongdev/fca-unofficial",
     "ws3-fca",
     "fca-unofficial"
