@@ -10,9 +10,6 @@ if (typeof login !== "function") {
   process.exit(1);
 }
 
-// ======================================================
-// 0) حماية العملية من السقوط المفاجئ
-// ======================================================
 process.on("unhandledRejection", (reason) => {
   const msg = reason && reason.message ? reason.message : String(reason);
   if (msg.includes("MessageID should be of type string")) {
@@ -26,9 +23,6 @@ process.on("uncaughtException", (err) => {
   console.error("[UNCAUGHT EXCEPTION]", (err && err.message) || err);
 });
 
-// ======================================================
-// 1) خادم ويب بسيط لـ Render
-// ======================================================
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -69,9 +63,6 @@ try {
 const cosplayReplies = new Map();
 const towerPlayers = new Map();
 
-// ======================================================
-// 2) الوجوه التعبيرية والتنسيق والإرسال الآمن
-// ======================================================
 const KAOMOJIS = {
   happy: ["(⁠・⁠∀⁠・⁠)", "(⁠⁠╹⁠▽⁠╹⁠⁠)", "(⁠≧⁠▽⁠≦⁠)", "(≡^∇^≡)"],
   sad: ["(´・д・｀)"],
@@ -182,9 +173,6 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-// ======================================================
-// 3) مواقيت الدول والعالم + بنوك النصوص
-// ======================================================
 function buildWorldTimesText() {
   const now = new Date();
   const zones = [
@@ -275,9 +263,6 @@ function stylizeText(text, map) {
   return [...String(text)].map((ch) => map[ch] || ch).join("");
 }
 
-// ======================================================
-// 4) لعبة برج الـ 100 طابق
-// ======================================================
 function spawnMonster(floor) {
   const isBoss = floor === 100 || floor % 10 === 0;
   const isMiniBoss = !isBoss && floor % 5 === 0;
@@ -307,9 +292,6 @@ function formatMonsterStatus(p) {
   ].join("\n");
 }
 
-// ======================================================
-// 5) معالجة الرد على أمر الكوسبلاي
-// ======================================================
 async function handleCosplayReply(api, event) {
   const input = (event.body || "").trim().toLowerCase();
   const threadID = event.threadID;
@@ -391,9 +373,6 @@ async function handleCosplayReply(api, event) {
   safeSend(api, threadID, messageID, "⚠️ اكتب [صورة] أو [مقطع] فقط.", "judge");
 }
 
-// ======================================================
-// 6) تسجيل الدخول والاستماع
-// ======================================================
 login({ appState }, (err, api) => {
   if (err) {
     console.error("\x1b[31m❌ فشل تسجيل الدخول:\x1b[0m", err);
