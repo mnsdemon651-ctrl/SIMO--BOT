@@ -36,7 +36,7 @@ app.listen(PORT, () => {
   console.log(`🌐 خادم الويب شغّال على المنفذ ${PORT}`);
 });
 
-const BOT_VERSION = "v2.5.1";
+const BOT_VERSION = "v2.5.2";
 const BOT_NAME = "𝑹𝑰𝒁𝑬 𝑩𝑶𝑻";
 const BOT_NAME_AR = "ريـزي بـوت";
 const BOT_HEADER = "❀ 𝑹𝑰𝒁𝑬 𝑩𝑶𝑻 ريـزي بـوت ❀";
@@ -244,6 +244,14 @@ function normalizeText(str) {
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي")
     .replace(/\s+/g, "");
+}
+
+function cleanSearchQuery(raw) {
+  return String(raw || "")
+    .replace(/^pinterest\s*/i, "")
+    .replace(/^\+\s*/, "")
+    .replace(/\s*\+\s*/g, " ")
+    .trim();
 }
 
 function pickRandom(arr) {
@@ -509,30 +517,83 @@ function buildNextPrayerText() {
 
 async function sendImageFromSearch(api, threadID, messageID, query, caption) {
   let tempPath = null;
+  const cleanQuery = cleanSearchQuery(query) || "anime";
+
   try {
-    const repoUrl = "https://api.github.com/repos/HUSSEINHN123/cosplay/contents/images";
-    const { data } = await axios.get(repoUrl, { headers: { "User-Agent": BOT_NAME }, timeout: 15000 });
-    const files = Array.isArray(data) ? data.filter((f) => /\.(jpg|jpeg|png|gif)$/i.test(f.name)) : [];
-    if (!files.length) {
-      return safeSend(api, threadID, messageID, formatBox("التطبيقات", [`ما لقيت صور لـ: ${query}`], "sad"));
+    let chosenUrl = null;
+    let fileName = `${Date.now()}_image.jpg`;
+
+    // 1) بحث حقيقي عبر Wikimedia Commons
+    try {
+      const wikiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=10&gsrsearch=${encodeURIComponent(cleanQuery + " filetype:bitmap")}&prop=imageinfo&iiprop=url&format=json&origin=*`;
+      const wikiRes = await axios.get(wikiUrl, {
+        headers: { "User-Agent": `${BOT_NAME}/1.0` },
+        timeout: 12000
+      });
+      const pages = wikiRes.data && wikiRes.data.query && wikiRes.data.query.pages
+        ? Object.values(wikiRes.data.query.pages)
+        : [];
+      const urls = pages
+        .map((p) => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].url)
+        .filter((u) => u && /\.(jpg|jpeg|png|webp)$/i.test(u));
+      if (urls.length) {
+        chosenUrl = pickRandom(urls);
+        fileName = `${Date.now()}_wiki.jpg`;
+      }
+    } catch (_) {}
+
+    // 2) احتياط عبر مستودع GitHub القديم
+    if (!chosenUrl) {
+      const repoUrl = "https://api.github.com/repos/HUSSEINHN123/cosplay/contents/images";
+      const { data } = await axios.get(repoUrl, {
+        headers: { "User-Agent": BOT_NAME },
+        timeout: 12000
+      });
+      const files = Array.isArray(data) ? data.filter((f) => /\.(jpg|jpeg|png|gif)$/i.test(f.name)) : [];
+      if (files.length) {
+        const chosen = pickRandom(files);
+        chosenUrl = chosen.download_url;
+        fileName = `${Date.now()}_${chosen.name}`;
+      }
     }
-    const chosen = pickRandom(files);
-    tempPath = path.join(process.cwd(), "cache", `${Date.now()}_${chosen.name}`);
+
+    if (!chosenUrl) {
+      const searchLink = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(cleanQuery)}`;
+      return safeSend(
+        api,
+        threadID,
+        messageID,
+        formatBox(caption, [`ما قدرت أرفع الصورة لـ: ${cleanQuery}`, `رابط البحث: ${searchLink}`], "sad")
+      );
+    }
+
+    tempPath = path.join(process.cwd(), "cache", fileName);
     fs.mkdirSync(path.dirname(tempPath), { recursive: true });
-    const imgRes = await axios.get(chosen.download_url, { responseType: "arraybuffer", timeout: 20000 });
+    const imgRes = await axios.get(chosenUrl, {
+      headers: { "User-Agent": `${BOT_NAME}/1.0` },
+      responseType: "arraybuffer",
+      timeout: 20000
+    });
     fs.writeFileSync(tempPath, Buffer.from(imgRes.data));
 
     safeSend(
       api,
       threadID,
       messageID,
-      formatBox(caption, [`تفضلي/تفضل هذي الصورة 🌸`, `🔍 ${query}`, `🖼️ ${chosen.name}`], "happy"),
+      formatBox(caption, [`تفضلي/تفضل هذي الصورة 🌸`, `🔍 ${cleanQuery}`], "happy"),
       { attachment: fs.createReadStream(tempPath) },
       () => safeUnlink(tempPath)
     );
-  } catch (_) {
+  } catch (err) {
     safeUnlink(tempPath);
-    safeSend(api, threadID, messageID, formatBox("التطبيقات", [`تعذر جلب الصورة لـ: ${query}`], "sad"));
+    console.warn("[IMAGE FETCH ERR]", (err && err.message) || err);
+    const searchLink = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(cleanQuery)}`;
+    safeSend(
+      api,
+      threadID,
+      messageID,
+      formatBox(caption, [`تعذر جلب الصورة لـ: ${cleanQuery}`, `جرب الرابط: ${searchLink}`], "sad")
+    );
   }
 }
 
@@ -883,7 +944,7 @@ function attachBotListeners(api) {
       return safeSend(api, threadID, messageID, mainMenuText());
     }
     if (["زخرفة", "زخرف", "ديكور"].includes(command)) {
-      if (args.length) return safeSend(api, threadID, messageID, formatBox("زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑", [decorName(args.join(" "))], "happy"));
+      if (args.length) return safeSend(api, threadID, messageID, formatBox("زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑", [decorName(cleanSearchQuery(args.join(" ")))], "happy"));
       menuSessions.set(sessionKey, { step: "DECOR_MENU" });
       return safeSend(api, threadID, messageID, decorMenuText());
     }
@@ -892,7 +953,7 @@ function attachBotListeners(api) {
       return safeSend(api, threadID, messageID, gamesMenuText());
     }
     if (["التطبيقات", "تطبيقات", "صور", "صورة", "بنترست"].includes(command)) {
-      if (args.length) return sendImageFromSearch(api, threadID, messageID, args.join(" "), "صورة 𝐏𝐇𝐎𝐓𝐎");
+      if (args.length) return sendImageFromSearch(api, threadID, messageID, args.join(" "), command === "بنترست" ? "بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓" : "صورة 𝐏𝐇𝐎𝐓𝐎");
       menuSessions.set(sessionKey, { step: "EX_MENU" });
       return safeSend(api, threadID, messageID, exhibitionMenuText());
     }
