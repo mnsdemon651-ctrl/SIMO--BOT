@@ -7,7 +7,6 @@
   },
   "dependencies": {
     "axios": "^1.7.9",
-    "express": "^4.19.2",
-    "fca-horizon-remastered": "https://github.com/KshitizYah/fca-horizon-remastered.git"
+    "express": "^4.19.2"
   }
 }
