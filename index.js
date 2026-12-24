@@ -2,7 +2,13 @@ const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
 const express = require("express");
-const { login } = require("ws3-fca");
+const fca = require("fca-unofficial");
+
+const login = typeof fca === "function" ? fca : fca && fca.login;
+if (typeof login !== "function") {
+  console.error("❌ تعذر العثور على دالة login في fca-unofficial");
+  process.exit(1);
+}
 
 // ======================================================
 // 0) حماية العملية من السقوط المفاجئ
@@ -10,7 +16,7 @@ const { login } = require("ws3-fca");
 process.on("unhandledRejection", (reason) => {
   const msg = reason && reason.message ? reason.message : String(reason);
   if (msg.includes("MessageID should be of type string")) {
-    console.warn("[WS3-FCA WARNING]", msg);
+    console.warn("[FCA WARNING]", msg);
     return;
   }
   console.error("[UNHANDLED REJECTION]", reason);
@@ -60,10 +66,6 @@ try {
   process.exit(1);
 }
 
-const guessGames = new Map();
-const quizGames = new Map();
-const mathGames = new Map();
-const scrambleGames = new Map();
 const cosplayReplies = new Map();
 const towerPlayers = new Map();
 
@@ -176,8 +178,12 @@ function normalizeText(str) {
     .replace(/ة/g, "ه");
 }
 
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
 // ======================================================
-// 3) مواقيت الدول العربية والعالم
+// 3) مواقيت الدول والعالم + بنوك النصوص
 // ======================================================
 function buildWorldTimesText() {
   const now = new Date();
@@ -210,22 +216,6 @@ function buildWorldTimesText() {
 
   return ["🕒 مواقيت الدول العربية والعالم:", ...rows].join("\n");
 }
-
-// ======================================================
-// 4) بنوك الأسئلة والألعاب
-// ======================================================
-const questions = [
-  { q: "ما هي عاصمة الجزائر؟", a: "الجزائر" },
-  { q: "كم عدد قارات العالم؟", a: "7" },
-  { q: "ما هو أسرع حيوان بري؟", a: "الفهد" },
-  { q: "كم عدد أيام السنة العادية؟", a: "365" },
-  { q: "ما هو أكبر محيط في العالم؟", a: "المحيط الهادئ" },
-  { q: "ما هي أطول سورة في القرآن الكريم؟", a: "البقرة" },
-  { q: "ما هو الكوكب الملقب بالكوكب الأحمر؟", a: "المريخ" },
-  { q: "كم عدد ألوان قوس قزح؟", a: "7" },
-  { q: "ما هي عاصمة اليابان؟", a: "طوكيو" },
-  { q: "ما هو أكبر كوكب في المجموعة الشمسية؟", a: "المشتري" }
-];
 
 const riddles = [
   { q: "ما هو الشيء الذي كلما أخذت منه كبر؟", a: "الحفرة" },
@@ -274,31 +264,19 @@ const facts = [
   "كوكب الزهرة يدور حول نفسه بعكس اتجاه معظم الكواكب!"
 ];
 
-const scrambleWords = ["الجزائر", "البرمجة", "أنمي", "كمبيوتر", "مغامرة", "البرج", "الزعيم", "كرة", "ذكاء"];
-
-const styles = {
-  boldItalic: { name: "مائل عريض (𝑵)", map: EN_BOLD_ITALIC },
-  doubleStruck: {
-    name: "مزدوج (𝕍)",
-    map: {
-      A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀", J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄",
-      N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ", S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
-      a: "𝕒", b: "𝕓", c: "𝕔", d: "𝕕", e: "𝕖", f: "𝕗", g: "𝕘", h: "𝕙", i: "𝕚", j: "𝕛", k: "𝕜", l: "𝕝", m: "𝕞",
-      n: "𝕟", o: "𝕠", p: "𝕡", q: "𝕢", r: "𝕣", s: "𝕤", t: "𝕥", u: "𝕦", v: "𝕧", w: "𝕨", x: "𝕩", y: "𝕪", z: "𝕫"
-    }
-  }
+const doubleStruckMap = {
+  A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀", J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄",
+  N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ", S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
+  a: "𝕒", b: "𝕓", c: "𝕔", d: "𝕕", e: "𝕖", f: "𝕗", g: "𝕘", h: "𝕙", i: "𝕚", j: "𝕛", k: "𝕜", l: "𝕝", m: "𝕞",
+  n: "𝕟", o: "𝕠", p: "𝕡", q: "𝕢", r: "𝕣", s: "𝕤", t: "𝕥", u: "𝕦", v: "𝕧", w: "𝕨", x: "𝕩", y: "𝕪", z: "𝕫"
 };
 
 function stylizeText(text, map) {
   return [...String(text)].map((ch) => map[ch] || ch).join("");
 }
 
-function pickRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
 // ======================================================
-// 5) نظام لعبة برج الـ 100 طابق
+// 4) لعبة برج الـ 100 طابق
 // ======================================================
 function spawnMonster(floor) {
   const isBoss = floor === 100 || floor % 10 === 0;
@@ -329,67 +307,8 @@ function formatMonsterStatus(p) {
   ].join("\n");
 }
 
-function getTitleBonus(p) {
-  let bonus = 0;
-  if (p.titles.includes("بداية المغامرة")) bonus += 2;
-  if (p.titles.includes("قاهر الزعماء")) bonus += 5;
-  if (p.titles.includes("سيد البرج")) bonus += 15;
-  return bonus;
-}
-
-function handleTowerVictory(p) {
-  const expGain = p.monster.isBoss ? 100 + p.floor * 5 : 35 + p.floor * 3;
-  const coinGain = p.monster.isBoss ? 80 + p.floor * 4 : 20 + p.floor * 2;
-  const resourceGain = p.monster.isBoss ? 3 : 1;
-
-  p.exp += expGain;
-  p.coins += coinGain;
-  p.resources += resourceGain;
-  p.monstersDefeated += 1;
-
-  let levelUpText = "";
-  while (p.exp >= p.level * 100 && p.level < 99) {
-    p.exp -= p.level * 100;
-    p.level += 1;
-    p.maxHp += 15;
-    p.maxEnergy += 10;
-    p.hp = p.maxHp;
-    p.energy = p.maxEnergy;
-    levelUpText += `\n⬆️ ارتفعت إلى Level ${p.level}!`;
-  }
-
-  let titleText = "";
-  if (p.floor === 1 && !p.titles.includes("بداية المغامرة")) {
-    p.titles.push("بداية المغامرة");
-    titleText += "\n🏅 لقب: بداية المغامرة";
-  }
-  if (p.floor === 10 && !p.titles.includes("قاهر الزعماء")) {
-    p.titles.push("قاهر الزعماء");
-    titleText += "\n🏅 لقب: قاهر الزعماء";
-  }
-  if (p.floor === 100 && !p.titles.includes("سيد البرج")) {
-    p.titles.push("سيد البرج");
-    titleText += "\n👑 لقب: سيد البرج";
-  }
-
-  const finishedFloor = p.floor;
-  p.monster = null;
-  p.awaitingDecision = finishedFloor < 100;
-
-  if (finishedFloor >= 100) {
-    return `🎉 ختمت البرج بالكامل!${levelUpText}${titleText}`;
-  }
-
-  const shopNote = finishedFloor % 5 === 0 ? "\n🏪 المتجر متاح الآن (/متجر)" : "";
-  return [
-    `🎉 فزت في الطابق ${finishedFloor}!`,
-    `+${expGain} EXP | +${coinGain} عملة | +${resourceGain} موارد${levelUpText}${titleText}${shopNote}`,
-    "1️⃣ /التالي | 2️⃣ /استراحة"
-  ].join("\n");
-}
-
 // ======================================================
-// 6) معالجة الرد على أمر الكوسبلاي
+// 5) معالجة الرد على أمر الكوسبلاي
 // ======================================================
 async function handleCosplayReply(api, event) {
   const input = (event.body || "").trim().toLowerCase();
@@ -473,7 +392,7 @@ async function handleCosplayReply(api, event) {
 }
 
 // ======================================================
-// 7) تسجيل الدخول والاستماع
+// 6) تسجيل الدخول والاستماع
 // ======================================================
 login({ appState }, (err, api) => {
   if (err) {
@@ -533,23 +452,16 @@ login({ appState }, (err, api) => {
       );
     }
 
-    if (command === "الوقت") {
-      return safeSend(api, threadID, messageID, buildWorldTimesText(), "happy");
-    }
-
+    if (command === "الوقت") return safeSend(api, threadID, messageID, buildWorldTimesText(), "happy");
     if (command === "نكتة") return safeSend(api, threadID, messageID, pickRandom(jokes), "happy");
     if (command === "حكمه" || command === "حكمة") return safeSend(api, threadID, messageID, pickRandom(quotes), "happy");
     if (command === "معلومه" || command === "معلومة") return safeSend(api, threadID, messageID, pickRandom(facts), "happy");
     if (command === "صراحه" || command === "صراحة") return safeSend(api, threadID, messageID, pickRandom(truthList), "judge");
     if (command === "تحدي") return safeSend(api, threadID, messageID, pickRandom(dareList), "happy");
-    if (command === "لغز") {
-      const item = pickRandom(riddles);
-      return safeSend(api, threadID, messageID, `🧩 ${item.q}`, "judge");
-    }
+    if (command === "لغز") return safeSend(api, threadID, messageID, `🧩 ${pickRandom(riddles).q}`, "judge");
 
     if (command === "زخرف" && args.length) {
-      const styled = stylizeText(args.join(" "), styles.doubleStruck.map);
-      return safeSend(api, threadID, messageID, styled, "happy");
+      return safeSend(api, threadID, messageID, stylizeText(args.join(" "), doubleStruckMap), "happy");
     }
 
     if (command === "كوسبلاي") {
@@ -580,13 +492,8 @@ login({ appState }, (err, api) => {
           maxHp: 100,
           energy: 50,
           maxEnergy: 50,
-          coins: 0,
-          resources: 0,
-          monstersDefeated: 0,
-          titles: [],
           floor: 1,
-          monster: spawnMonster(1),
-          awaitingDecision: false
+          monster: spawnMonster(1)
         };
         towerPlayers.set(key, player);
       } else if (!player.monster) {
