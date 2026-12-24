@@ -60,6 +60,10 @@ try {
   process.exit(1);
 }
 
+const guessGames = new Map();
+const quizGames = new Map();
+const mathGames = new Map();
+const scrambleGames = new Map();
 const cosplayReplies = new Map();
 const towerPlayers = new Map();
 
@@ -205,6 +209,44 @@ function buildWorldTimesText() {
   return ["🕒 مواقيت الدول العربية والعالم:", ...rows].join("\n");
 }
 
+const questions = [
+  { q: "ما هي عاصمة الجزائر؟", a: "الجزائر" },
+  { q: "كم عدد قارات العالم؟", a: "7" },
+  { q: "ما هو أسرع حيوان بري؟", a: "الفهد" },
+  { q: "كم عدد أيام السنة العادية؟", a: "365" },
+  { q: "ما هو أكبر محيط في العالم؟", a: "المحيط الهادئ" },
+  { q: "ما هي أطول سورة في القرآن الكريم؟", a: "البقرة" },
+  { q: "ما هو الكوكب الملقب بالكوكب الأحمر؟", a: "المريخ" },
+  { q: "كم عدد ألوان قوس قزح؟", a: "7" },
+  { q: "ما هي عاصمة اليابان؟", a: "طوكيو" },
+  { q: "ما هو أكبر كوكب في المجموعة الشمسية؟", a: "المشتري" },
+  { q: "كم عدد أسنان الإنسان البالغ؟", a: "32" },
+  { q: "ما هو المعدن السائل في درجة حرارة الغرفة؟", a: "الزئبق" },
+  { q: "ما هي عاصمة مصر؟", a: "القاهرة" },
+  { q: "من هو مخترع المصباح الكهربائي؟", a: "إديسون" },
+  { q: "كم عدد أضلاع المثلث؟", a: "3" },
+  { q: "ما هو أطول نهر في العالم؟", a: "النيل" },
+  { q: "ما هي عاصمة فرنسا؟", a: "باريس" },
+  { q: "كم عدد لاعبي فريق كرة القدم في الملعب؟", a: "11" },
+  { q: "ما هو أضخم حيوان بحري؟", a: "الحوت الأزرق" },
+  { q: "ما هي عملة المملكة العربية السعودية؟", a: "الريال" },
+  { q: "ما هو الغاز الذي نتنفسه للبقاء على قيد الحياة؟", a: "الأكسجين" },
+  { q: "كم عدد ساعات اليوم الواحد؟", a: "24" },
+  { q: "ما هي عاصمة إسبانيا؟", a: "مدريد" },
+  { q: "ما هو أصلب معدن طبيعي على الأرض؟", a: "الألماس" },
+  { q: "كم عدد أركان الإسلام؟", a: "5" },
+  { q: "ما هي عاصمة المغرب؟", a: "الرباط" },
+  { q: "ما هو اسم صوت الأسد؟", a: "زئير" },
+  { q: "كم عدد شهور السنة الميلادية؟", a: "12" },
+  { q: "ما هي عاصمة تونس؟", a: "تونس" },
+  { q: "ما هو أكبر بلد عربي من حيث المساحة؟", a: "الجزائر" },
+  { q: "كم عدد أصابع اليد الواحدة؟", a: "5" },
+  { q: "ما هو الكوكب الأقرب إلى الشمس؟", a: "عطارد" },
+  { q: "ما هي لغة البرازيل الرسمية؟", a: "البرتغالية" },
+  { q: "من هو مؤلف سلسلة أنمي ناروتو؟", a: "كيشيموتو" },
+  { q: "ما هو اسم بطل أنمي هجوم العمالقة؟", a: "إيرين" }
+];
+
 const riddles = [
   { q: "ما هو الشيء الذي كلما أخذت منه كبر؟", a: "الحفرة" },
   { q: "ما هو الشيء الذي يمشي ويقف وليس له أرجل؟", a: "الساعة" },
@@ -252,11 +294,18 @@ const facts = [
   "كوكب الزهرة يدور حول نفسه بعكس اتجاه معظم الكواكب!"
 ];
 
+const scrambleWords = ["الجزائر", "البرمجة", "أنمي", "كمبيوتر", "مغامرة", "البرج", "الزعيم", "كرة", "ذكاء"];
+
 const doubleStruckMap = {
   A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀", J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄",
   N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ", S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
   a: "𝕒", b: "𝕓", c: "𝕔", d: "𝕕", e: "𝕖", f: "𝕗", g: "𝕘", h: "𝕙", i: "𝕚", j: "𝕛", k: "𝕜", l: "𝕝", m: "𝕞",
   n: "𝕟", o: "𝕠", p: "𝕡", q: "𝕢", r: "𝕣", s: "𝕤", t: "𝕥", u: "𝕦", v: "𝕧", w: "𝕨", x: "𝕩", y: "𝕪", z: "𝕫"
+};
+
+const styles = {
+  boldItalic: { name: "مائل عريض (𝑵)", map: EN_BOLD_ITALIC },
+  doubleStruck: { name: "مزدوج (𝕍)", map: doubleStruckMap }
 };
 
 function stylizeText(text, map) {
@@ -290,6 +339,102 @@ function formatMonsterStatus(p) {
     `👤 ${p.name} (Lv.${p.level}) | ❤️ ${p.hp}/${p.maxHp} | ⚡ ${p.energy}/${p.maxEnergy}`,
     "الخيارات: /هجوم | /قدرة | /مهارة | /جرعة"
   ].join("\n");
+}
+
+function getTitleBonus(p) {
+  let bonus = 0;
+  if (p.titles.includes("بداية المغامرة")) bonus += 2;
+  if (p.titles.includes("قاهر الزعماء")) bonus += 5;
+  if (p.titles.includes("سيد البرج")) bonus += 15;
+  return bonus;
+}
+
+function handleTowerVictory(p) {
+  const expGain = p.monster.isBoss ? 100 + p.floor * 5 : 35 + p.floor * 3;
+  const coinGain = p.monster.isBoss ? 80 + p.floor * 4 : 20 + p.floor * 2;
+  const resourceGain = p.monster.isBoss ? 3 : 1;
+
+  p.exp += expGain;
+  p.coins += coinGain;
+  p.resources += resourceGain;
+  p.monstersDefeated += 1;
+
+  let levelUpText = "";
+  while (p.exp >= p.level * 100 && p.level < 99) {
+    p.exp -= p.level * 100;
+    p.level += 1;
+    p.maxHp += 15;
+    p.maxEnergy += 10;
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    levelUpText += `\n⬆️ ارتفعت إلى Level ${p.level}!`;
+  }
+
+  let titleText = "";
+  if (p.floor === 1 && !p.titles.includes("بداية المغامرة")) {
+    p.titles.push("بداية المغامرة");
+    titleText += "\n🏅 لقب: بداية المغامرة";
+  }
+  if (p.floor === 10 && !p.titles.includes("قاهر الزعماء")) {
+    p.titles.push("قاهر الزعماء");
+    titleText += "\n🏅 لقب: قاهر الزعماء";
+  }
+  if (p.floor === 100 && !p.titles.includes("سيد البرج")) {
+    p.titles.push("سيد البرج");
+    titleText += "\n👑 لقب: سيد البرج";
+  }
+
+  const finishedFloor = p.floor;
+  p.monster = null;
+  p.awaitingDecision = finishedFloor < 100;
+
+  if (finishedFloor >= 100) {
+    return `🎉 ختمت البرج بالكامل!${levelUpText}${titleText}`;
+  }
+
+  const shopNote = finishedFloor % 5 === 0 ? "\n🏪 المتجر متاح الآن (/متجر)" : "";
+  return [
+    `🎉 فزت في الطابق ${finishedFloor}!`,
+    `+${expGain} EXP | +${coinGain} عملة | +${resourceGain} موارد${levelUpText}${titleText}${shopNote}`,
+    "1️⃣ /التالي | 2️⃣ /استراحة"
+  ].join("\n");
+}
+
+function createPlayer(key) {
+  return {
+    name: `لاعب ${key.slice(-4)}`,
+    level: 1,
+    exp: 0,
+    hp: 100,
+    maxHp: 100,
+    energy: 50,
+    maxEnergy: 50,
+    coins: 0,
+    resources: 0,
+    potions: 2,
+    monstersDefeated: 0,
+    titles: [],
+    floor: 1,
+    monster: spawnMonster(1),
+    awaitingDecision: false
+  };
+}
+
+function runMonsterCounter(p, prefixLines = []) {
+  const m = p.monster;
+  if (!m) return prefixLines.join("\n");
+  const dmg = Math.max(1, m.atk - Math.floor(getTitleBonus(p) / 2));
+  p.hp = Math.max(0, p.hp - dmg);
+  const lines = [...prefixLines, `👹 هجم ${m.name} وألحق بك ${dmg} ضرر.`];
+  if (p.hp <= 0) {
+    p.hp = Math.floor(p.maxHp / 2);
+    p.energy = p.maxEnergy;
+    p.monster = null;
+    lines.push("💀 سقطت في البرج! تم إنعاشك بنصف الصحة، اكتب /برج للمحاولة.");
+  } else {
+    lines.push(formatMonsterStatus(p));
+  }
+  return lines.join("\n");
 }
 
 async function handleCosplayReply(api, event) {
@@ -395,6 +540,8 @@ login({ appState }, (err, api) => {
     const threadID = event.threadID;
     const messageID = event.messageID;
     const senderID = event.senderID;
+    const threadKey = String(threadID);
+    const playerKey = String(senderID);
 
     if (event.type === "message_reply" && event.messageReply) {
       const pending = cosplayReplies.get(event.messageReply.messageID);
@@ -403,7 +550,30 @@ login({ appState }, (err, api) => {
       }
     }
 
-    if (!text.startsWith(PREFIX)) return;
+    if (!text.startsWith(PREFIX)) {
+      const norm = normalizeText(text);
+      const qGame = quizGames.get(threadKey);
+      if (qGame && norm === normalizeText(qGame.a)) {
+        quizGames.delete(threadKey);
+        return safeSend(api, threadID, messageID, `🎉 إجابة صحيحة! الجواب: ${qGame.a}`, "happy");
+      }
+      const rGame = guessGames.get(threadKey);
+      if (rGame && norm === normalizeText(rGame.a)) {
+        guessGames.delete(threadKey);
+        return safeSend(api, threadID, messageID, `🎉 أحسنت! الحل: ${rGame.a}`, "happy");
+      }
+      const sGame = scrambleGames.get(threadKey);
+      if (sGame && norm === normalizeText(sGame.word)) {
+        scrambleGames.delete(threadKey);
+        return safeSend(api, threadID, messageID, `🎉 ممتاز! الكلمة: ${sGame.word}`, "happy");
+      }
+      const mGame = mathGames.get(threadKey);
+      if (mGame && text === String(mGame.answer)) {
+        mathGames.delete(threadKey);
+        return safeSend(api, threadID, messageID, `🎉 صحيح! الناتج: ${mGame.answer}`, "happy");
+      }
+      return;
+    }
 
     const parts = text.slice(PREFIX.length).trim().split(/\s+/);
     const command = normalizeText(parts[0] || "");
@@ -419,13 +589,14 @@ login({ appState }, (err, api) => {
         threadID,
         messageID,
         [
-          "قائمة الأوامر الأساسية:",
+          "قائمة الأوامر:",
           "/بوت - فحص الحالة",
           "/الوقت - مواقيت الدول",
           "/نكتة - /حكمه - /معلومه",
-          "/صراحه - /تحدي - /لغز",
-          "/كوسبلاي - رد بـ صورة أو مقطع",
-          "/برج - بدء برج الـ 100 طابق"
+          "/صراحه - /تحدي - /لغز - /سؤال - /رتب - /رياضيات",
+          "/حجر - /ورقة - /مقص",
+          "/زخرف <نص> - /كوسبلاي",
+          "/برج - /هجوم - /قدرة - /مهارة - /جرعة - /التالي - /استراحة - /متجر"
         ].join("\n"),
         "happy"
       );
@@ -437,10 +608,53 @@ login({ appState }, (err, api) => {
     if (command === "معلومه" || command === "معلومة") return safeSend(api, threadID, messageID, pickRandom(facts), "happy");
     if (command === "صراحه" || command === "صراحة") return safeSend(api, threadID, messageID, pickRandom(truthList), "judge");
     if (command === "تحدي") return safeSend(api, threadID, messageID, pickRandom(dareList), "happy");
-    if (command === "لغز") return safeSend(api, threadID, messageID, `🧩 ${pickRandom(riddles).q}`, "judge");
+
+    if (command === "لغز") {
+      const item = pickRandom(riddles);
+      guessGames.set(threadKey, item);
+      return safeSend(api, threadID, messageID, `🧩 ${item.q}`, "judge");
+    }
+
+    if (command === "سؤال") {
+      const item = pickRandom(questions);
+      quizGames.set(threadKey, item);
+      return safeSend(api, threadID, messageID, `❓ ${item.q}`, "happy");
+    }
+
+    if (command === "رتب") {
+      const word = pickRandom(scrambleWords);
+      const shuffled = [...word].sort(() => Math.random() - 0.5).join(" ");
+      scrambleGames.set(threadKey, { word });
+      return safeSend(api, threadID, messageID, `🔤 رتب الحروف: ${shuffled}`, "happy");
+    }
+
+    if (command === "رياضيات") {
+      const a = Math.floor(Math.random() * 20) + 1;
+      const b = Math.floor(Math.random() * 20) + 1;
+      mathGames.set(threadKey, { answer: a + b });
+      return safeSend(api, threadID, messageID, `➗ كم يساوي: ${a} + ${b} ؟`, "happy");
+    }
+
+    if (["حجر", "ورقة", "مقص"].includes(command)) {
+      const choices = ["حجر", "ورقة", "مقص"];
+      const botPick = pickRandom(choices);
+      let result = "تعادل!";
+      if (
+        (command === "حجر" && botPick === "مقص") ||
+        (command === "ورقة" && botPick === "حجر") ||
+        (command === "مقص" && botPick === "ورقة")
+      ) {
+        result = "فزت!";
+      } else if (command !== botPick) {
+        result = "خسرت!";
+      }
+      return safeSend(api, threadID, messageID, `أنت: ${command} | البوت: ${botPick}\n${result}`, "happy");
+    }
 
     if (command === "زخرف" && args.length) {
-      return safeSend(api, threadID, messageID, stylizeText(args.join(" "), doubleStruckMap), "happy");
+      const mode = normalizeText(args[0]) === "مائل" ? styles.boldItalic : styles.doubleStruck;
+      const content = normalizeText(args[0]) === "مائل" ? args.slice(1).join(" ") : args.join(" ");
+      return safeSend(api, threadID, messageID, stylizeText(content || args.join(" "), mode.map), "happy");
     }
 
     if (command === "كوسبلاي") {
@@ -460,25 +674,70 @@ login({ appState }, (err, api) => {
     }
 
     if (command === "برج") {
-      const key = String(senderID);
-      let player = towerPlayers.get(key);
+      let player = towerPlayers.get(playerKey);
       if (!player) {
-        player = {
-          name: `لاعب ${key.slice(-4)}`,
-          level: 1,
-          exp: 0,
-          hp: 100,
-          maxHp: 100,
-          energy: 50,
-          maxEnergy: 50,
-          floor: 1,
-          monster: spawnMonster(1)
-        };
-        towerPlayers.set(key, player);
-      } else if (!player.monster) {
+        player = createPlayer(playerKey);
+        towerPlayers.set(playerKey, player);
+      } else if (!player.monster && !player.awaitingDecision) {
         player.monster = spawnMonster(player.floor);
       }
+      if (player.awaitingDecision) {
+        return safeSend(api, threadID, messageID, "اختر /التالي أو /استراحة للمتابعة.", "happy");
+      }
       return safeSend(api, threadID, messageID, formatMonsterStatus(player), "happy");
+    }
+
+    if (command === "هجوم" || command === "قدرة" || command === "مهارة") {
+      const p = towerPlayers.get(playerKey);
+      if (!p || !p.monster) return safeSend(api, threadID, messageID, "ابدأ القتال أولاً عبر /برج", "judge");
+      const cost = command === "هجوم" ? 0 : command === "قدرة" ? 10 : 20;
+      if (p.energy < cost) return safeSend(api, threadID, messageID, "⚡ طاقتك غير كافية!", "sad");
+      p.energy -= cost;
+      const mult = command === "هجوم" ? 1 : command === "قدرة" ? 1.5 : 2.2;
+      const dmg = Math.floor((14 + p.level * 4 + getTitleBonus(p)) * mult);
+      p.monster.hp = Math.max(0, p.monster.hp - dmg);
+      if (p.monster.hp <= 0) {
+        return safeSend(api, threadID, messageID, handleTowerVictory(p), "happy");
+      }
+      return safeSend(api, threadID, messageID, runMonsterCounter(p, [`⚔️ ألحقت ${dmg} ضرر بـ ${p.monster.name}!`]), "happy");
+    }
+
+    if (command === "جرعة") {
+      const p = towerPlayers.get(playerKey);
+      if (!p) return safeSend(api, threadID, messageID, "ابدأ عبر /برج أولاً.", "judge");
+      if (p.potions <= 0) return safeSend(api, threadID, messageID, "❌ لا تملك جرعات!", "sad");
+      p.potions -= 1;
+      p.hp = Math.min(p.maxHp, p.hp + 45);
+      return safeSend(api, threadID, messageID, `🧪 استخدمت جرعة! صحتك الآن ${p.hp}/${p.maxHp}`, "happy");
+    }
+
+    if (command === "التالي") {
+      const p = towerPlayers.get(playerKey);
+      if (!p || !p.awaitingDecision) return safeSend(api, threadID, messageID, "لا يوجد طابق جاهز للانتقال.", "judge");
+      p.awaitingDecision = false;
+      p.floor = Math.min(100, p.floor + 1);
+      p.monster = spawnMonster(p.floor);
+      return safeSend(api, threadID, messageID, formatMonsterStatus(p), "happy");
+    }
+
+    if (command === "استراحة") {
+      const p = towerPlayers.get(playerKey);
+      if (!p) return safeSend(api, threadID, messageID, "ابدأ عبر /برج أولاً.", "judge");
+      p.hp = p.maxHp;
+      p.energy = p.maxEnergy;
+      return safeSend(api, threadID, messageID, "🛌 استرحت واستعدت كامل صحتك وطاقتك!", "happy");
+    }
+
+    if (command === "متجر") {
+      const p = towerPlayers.get(playerKey);
+      if (!p) return safeSend(api, threadID, messageID, "ابدأ عبر /برج أولاً.", "judge");
+      if (args[0] === "جرعة") {
+        if (p.coins < 30) return safeSend(api, threadID, messageID, "❌ تحتاج 30 عملة.", "sad");
+        p.coins -= 30;
+        p.potions += 1;
+        return safeSend(api, threadID, messageID, `✅ اشتريت جرعة! لديك الآن ${p.potions}.`, "happy");
+      }
+      return safeSend(api, threadID, messageID, `🏪 رصيدك: ${p.coins} عملة | جرعاتك: ${p.potions}\nللشراء: /متجر جرعة (30 عملة)`, "happy");
     }
 
     return safeSend(api, threadID, messageID, "أمر غير معروف، اكتب /اوامر", "judge");
