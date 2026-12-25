@@ -1,6 +1,5 @@
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const axios = require("axios");
 const express = require("express");
 
@@ -39,17 +38,16 @@ app.listen(PORT, () => {
   console.log(`🌐 خادم الويب شغّال على المنفذ ${PORT}`);
 });
 
-const BOT_VERSION = "v4.2.0-AR-EMERALD-SHOPS";
+const BOT_VERSION = "v4.4.0-AR-COOLDOWN-COMPLETE";
 const BOT_NAME = "𝑹𝑰𝒁𝑬 𝑩𝑶𝑻";
-const BOT_NAME_AR = "ريـزي بـوت";
 const BOT_HEADER = "❀ ࢪيـزي بـوت 𝑹𝑰𝒁𝑬 𝑩𝑶𝑻 ❀";
+const BOT_FOOTER = `${BOT_HEADER}\n(๑•ᴗ•๑)♡`;
 const DECOR_DIVIDER = "❦ ══════•⊰❂⊱•══════ ❦";
 const APPSTATE_PATH = path.join(process.cwd(), "appstate.json");
-const ASSETS_DIR = path.join(process.cwd(), "assets");
 const DATA_DIR = path.join(process.cwd(), "data");
-const CACHE_DIR = path.join(process.cwd(), "cache");
 const BANK_FILE = path.join(DATA_DIR, "bank.json");
 const TOWER_FILE = path.join(DATA_DIR, "tower.json");
+const REPORTS_FILE = path.join(DATA_DIR, "reports.json");
 const PREFIX = "/";
 
 const ADMINS = [
@@ -82,8 +80,7 @@ function isGroupAdmin(api, threadID, uid) {
     if (!api || typeof api.getThreadInfo !== "function") return resolve(false);
     api.getThreadInfo(String(threadID), (err, info) => {
       if (err || !info || !Array.isArray(info.adminIDs)) return resolve(false);
-      const found = info.adminIDs.some((a) => String(a.id || a) === String(uid));
-      resolve(found);
+      resolve(info.adminIDs.some((a) => String(a.id || a) === String(uid)));
     });
   });
 }
@@ -129,16 +126,15 @@ try {
 function ensureDataDir() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
   } catch (_) {}
 }
 
-function loadJsonFile(filePath) {
+function loadJsonFile(filePath, fallback = {}) {
   ensureDataDir();
   try {
     if (fs.existsSync(filePath)) return JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch (_) {}
-  return {};
+  return fallback;
 }
 
 function saveJsonFile(filePath, data) {
@@ -148,16 +144,22 @@ function saveJsonFile(filePath, data) {
   } catch (_) {}
 }
 
-let store = loadJsonFile(BANK_FILE);
+let store = loadJsonFile(BANK_FILE, {});
 function saveStore() {
   saveJsonFile(BANK_FILE, store);
+}
+
+let reportsData = loadJsonFile(REPORTS_FILE, { bugs: [], suggestions: [], groups: [] });
+function saveReports() {
+  saveJsonFile(REPORTS_FILE, reportsData);
 }
 
 function getUser(uid) {
   const k = String(uid);
   if (!store[k]) {
     store[k] = {
-      name: `لاعب ${k.slice(-4)}`,
+      name: `مستخدم ${k.slice(-4)}`,
+      nameFetched: false,
       balance: 0,
       vault: 0,
       level: 1,
@@ -170,13 +172,85 @@ function getUser(uid) {
       lastDaily: 0,
       lastWork: 0,
       lastRobBank: 0,
+      cooldowns: {
+        work: 0,
+        daily: 0,
+        robBank: 0,
+        tower: 0,
+        pvp: 0,
+        transfer: 0,
+        vaultOps: 0,
+        harvest: 0,
+        bet: 0,
+        steal: 0,
+        shopBuy: 0
+      },
       farm: { owned: false, level: 0, lastCollect: 0, accumulated: 0 }
     };
   }
   if (!store[k].farm) {
     store[k].farm = { owned: false, level: 0, lastCollect: 0, accumulated: 0 };
   }
+  if (!store[k].cooldowns) {
+    store[k].cooldowns = {
+      work: store[k].lastWork || 0,
+      daily: store[k].lastDaily || 0,
+      robBank: store[k].lastRobBank || 0,
+      tower: 0,
+      pvp: 0,
+      transfer: 0,
+      vaultOps: 0,
+      harvest: 0,
+      bet: 0,
+      steal: 0,
+      shopBuy: 0
+    };
+  }
   return store[k];
+}
+
+function syncFbUserName(api, uid, user) {
+  if (!api || typeof api.getUserInfo !== "function" || user.nameFetched) return;
+  api.getUserInfo(String(uid), (err, info) => {
+    if (err || !info || !info[String(uid)]) return;
+    const fbName = info[String(uid)].name;
+    if (fbName && typeof fbName === "string") {
+      user.name = fbName.trim();
+      user.nameFetched = true;
+      saveStore();
+    }
+  });
+}
+
+function trackGroup(api, threadID) {
+  const tid = String(threadID);
+  if (!tid || reportsData.groups.some((g) => g.id === tid)) {
+    if (api && typeof api.getThreadInfo === "function") {
+      api.getThreadInfo(tid, (err, info) => {
+        if (!err && info && info.threadName) {
+          const existing = reportsData.groups.find((g) => g.id === tid);
+          if (existing && existing.name !== info.threadName) {
+            existing.name = info.threadName;
+            saveReports();
+          }
+        }
+      });
+    }
+    return;
+  }
+  reportsData.groups.push({ id: tid, name: `مجموعة ${tid.slice(-4)}` });
+  saveReports();
+  if (api && typeof api.getThreadInfo === "function") {
+    api.getThreadInfo(tid, (err, info) => {
+      if (!err && info && info.threadName) {
+        const g = reportsData.groups.find((x) => x.id === tid);
+        if (g) {
+          g.name = info.threadName;
+          saveReports();
+        }
+      }
+    });
+  }
 }
 
 // ==================== متاجر الألقاب والأسلحة والدروع ====================
@@ -300,6 +374,61 @@ function formatDuration(ms) {
   return `${h}س ${m}د ${s}ث`;
 }
 
+// ==================== نظام الكولداون الثابت والديناميكي ====================
+function getUserWealth(u) {
+  return Math.max(0, Number(u.balance || 0) + Number(u.vault || 0));
+}
+
+function getWealthMultiplier(u) {
+  const wealth = getUserWealth(u);
+  return Math.min(2.5, 1 + Math.floor(wealth / 25000) * 0.15);
+}
+
+const BASE_COOLDOWNS_MS = {
+  robBank: 24 * 3600 * 1000,   // /سطو — 24 ساعة
+  work: 3 * 3600 * 1000,        // /عمل — 3 ساعات
+  daily: 24 * 3600 * 1000,      // /هدية — 24 ساعة
+  tower: 3 * 3600 * 1000,       // /برج — 3 ساعات
+  pvp: 15 * 60 * 1000,          // /مبارزة — أساس 15 دقيقة
+  transfer: 2 * 60 * 1000,      // /تحويل — أساس دقيقتان
+  vaultOps: 60 * 1000,          // /إيداع و /سحب — أساس دقيقة
+  harvest: 30 * 60 * 1000,      // /حصاد — أساس 30 دقيقة
+  bet: 3 * 60 * 1000,           // /رهان — أساس 3 دقائق
+  steal: 20 * 60 * 1000,        // /سرقة — أساس 20 دقيقة
+  shopBuy: 30 * 1000            // شراء الألقاب/الأسلحة/الدروع — أساس 30 ثانية
+};
+
+function getCommandCooldownMs(user, key, scaleByWealth = true) {
+  const base = BASE_COOLDOWNS_MS[key] || 0;
+  if (!base) return 0;
+  if (!scaleByWealth) return base;
+  return Math.round(base * getWealthMultiplier(user));
+}
+
+function checkAndSetCooldown(api, threadID, messageID, user, fieldName, cdKey, label, scaleByWealth = true) {
+  const now = Date.now();
+  if (!user.cooldowns) user.cooldowns = {};
+  const last = Number(user.cooldowns[fieldName] || 0);
+  const cdMs = getCommandCooldownMs(user, cdKey, scaleByWealth);
+  const remaining = last + cdMs - now;
+
+  if (remaining > 0) {
+    safeSend(
+      api,
+      threadID,
+      messageID,
+      formatBox(`كولداون ${label}`, [
+        `الوقت المتبقي: ${formatDuration(remaining)}`,
+        `معامل الثروة الحالي: ${getWealthMultiplier(user).toFixed(2)}x`
+      ])
+    );
+    return false;
+  }
+
+  user.cooldowns[fieldName] = now;
+  return true;
+}
+
 // ==================== مواقيت الصلاة والأذكار ====================
 const PRAYER_TIMES = {
   الجزائر: "الفجر 06:05 | الظهر 13:05 | العصر 15:40 | المغرب 18:05 | العشاء 19:30",
@@ -341,6 +470,7 @@ const mutedThreads = new Set();
 const bannedByThread = new Map();
 const threadProtections = new Map();
 const menuContexts = new Map();
+const pendingInput = new Map();
 
 function saveMenuContext(threadID, sentMessageID, menuType) {
   if (!sentMessageID) return;
@@ -372,13 +502,15 @@ function getBanSet(tid) {
   return bannedByThread.get(k);
 }
 
-function formatBox(title, bodyLines = []) {
-  return [
-    BOT_HEADER,
+function formatBox(title, bodyLines = [], prompt = null) {
+  const lines = [
     `✱${title}✱`,
     DECOR_DIVIDER,
     ...(Array.isArray(bodyLines) ? bodyLines : [String(bodyLines)])
-  ].join("\n");
+  ];
+  if (prompt) lines.push("", prompt);
+  lines.push("", BOT_FOOTER);
+  return lines.join("\n");
 }
 
 function safeSend(api, threadID, messageID, text, extra = {}, callback = null) {
@@ -386,10 +518,7 @@ function safeSend(api, threadID, messageID, text, extra = {}, callback = null) {
   const tid = String(threadID);
   const attachment = extra && extra.attachment ? extra.attachment : null;
   const rawBody = String(text || "");
-  const decoratedBody = rawBody.startsWith(BOT_HEADER)
-    ? rawBody
-    : `${BOT_HEADER}\n${DECOR_DIVIDER}\n${rawBody}`;
-  const payload = attachment ? { body: decoratedBody, attachment } : decoratedBody;
+  const payload = attachment ? { body: rawBody, attachment } : rawBody;
   try {
     api.sendMessage(payload, tid, (err, info) => {
       if (err) console.warn("[SEND WARN]", (err && err.message) || err);
@@ -409,100 +538,6 @@ function sendMenu(api, threadID, messageID, text, menuTag, extra = {}) {
   });
 }
 
-function safeUnlink(filePath) {
-  try {
-    if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  } catch (_) {}
-}
-
-function resolveRezeImagePath() {
-  const candidates = ["reze.png", "reze.jpg", "reze.webp"];
-  for (const name of candidates) {
-    const full = path.join(ASSETS_DIR, name);
-    if (fs.existsSync(full)) return full;
-  }
-  return null;
-}
-
-function renderEmeraldCardPng(title, lines, badge = "REZE SHOP") {
-  ensureDataDir();
-  const esc = (s) =>
-    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const rezePath = resolveRezeImagePath();
-  let avatarBlock = `
-    <circle cx="965" cy="360" r="160" fill="#064e3b" stroke="#6ee7b7" stroke-width="4"/>
-    <text x="965" y="368" text-anchor="middle" fill="#d1fae5" font-size="38" font-weight="bold" font-family="Tahoma, sans-serif">REZE</text>
-  `;
-  if (rezePath) {
-    const ext = rezePath.endsWith(".webp") ? "webp" : rezePath.endsWith(".jpg") ? "jpeg" : "png";
-    const b64 = fs.readFileSync(rezePath).toString("base64");
-    avatarBlock = `
-      <defs><clipPath id="rezeClip"><circle cx="965" cy="360" r="162"/></clipPath></defs>
-      <circle cx="965" cy="360" r="170" fill="none" stroke="#6ee7b7" stroke-width="5"/>
-      <image href="data:image/${ext};base64,${b64}" x="800" y="195" width="330" height="330" preserveAspectRatio="xMidYMin slice" clip-path="url(#rezeClip)"/>
-    `;
-  }
-
-  const tspans = (lines || [])
-    .slice(0, 10)
-    .map((line, i) => `<tspan x="64" dy="${i === 0 ? 0 : 38}">${esc(line)}</tspan>`)
-    .join("");
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="720" viewBox="0 0 1240 720">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#03140f"/>
-      <stop offset="55%" stop-color="#083829"/>
-      <stop offset="100%" stop-color="#147a4b"/>
-    </linearGradient>
-  </defs>
-  <rect width="1240" height="720" rx="34" fill="url(#bg)"/>
-  <rect x="28" y="28" width="1184" height="664" rx="26" fill="none" stroke="#6ee7b7" stroke-opacity="0.5" stroke-width="3"/>
-  <rect x="64" y="62" width="290" height="44" rx="22" fill="#065f46" stroke="#34d399" stroke-width="2"/>
-  <text x="209" y="91" text-anchor="middle" fill="#ecfdf5" font-size="21" font-weight="bold" font-family="Tahoma, sans-serif">${esc(badge)}</text>
-  <text x="64" y="162" fill="#ecfdf5" font-size="44" font-weight="bold" font-family="Tahoma, sans-serif">${esc(title)}</text>
-  <text x="64" y="226" fill="#a7f3d0" font-size="26" font-family="Tahoma, sans-serif">${tspans}</text>
-  ${avatarBlock}
-  <text x="64" y="662" fill="#6ee7b7" font-size="24" font-family="Tahoma, sans-serif">${esc(BOT_HEADER)}</text>
-</svg>`;
-
-  const stamp = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-  const svgPath = path.join(CACHE_DIR, `${stamp}.svg`);
-  const pngPath = path.join(CACHE_DIR, `${stamp}.png`);
-  fs.writeFileSync(svgPath, svg, "utf8");
-
-  for (const [bin, args] of [
-    ["rsvg-convert", ["-o", pngPath, svgPath]],
-    ["convert", [svgPath, pngPath]],
-    ["magick", [svgPath, pngPath]]
-  ]) {
-    try {
-      execFileSync(bin, args, { stdio: "ignore" });
-      if (fs.existsSync(pngPath)) {
-        safeUnlink(svgPath);
-        return { filePath: pngPath, cleanup: true };
-      }
-    } catch (_) {}
-  }
-
-  safeUnlink(svgPath);
-  if (rezePath) return { filePath: rezePath, cleanup: false };
-  return null;
-}
-
-function sendEmeraldCard(api, threadID, messageID, title, lines, badge = "REZE SHOP", menuTag = null) {
-  const body = formatBox(title, lines);
-  const card = renderEmeraldCardPng(title, lines, badge);
-  const extra = card ? { attachment: fs.createReadStream(card.filePath) } : {};
-  safeSend(api, threadID, messageID, body, extra, (err, info) => {
-    if (card && card.cleanup) safeUnlink(card.filePath);
-    if (!err && info && info.messageID && menuTag) {
-      saveMenuContext(threadID, info.messageID, menuTag);
-    }
-  });
-}
-
 function normalizeText(str) {
   return (str || "")
     .trim()
@@ -510,6 +545,7 @@ function normalizeText(str) {
     .replace(/[إأآا]/g, "ا")
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي")
+    .replace(/_/g, "")
     .replace(/\s+/g, "");
 }
 
@@ -527,115 +563,164 @@ function pickRandom(arr) {
 
 // ==================== القوائم المنظمة ====================
 function mainMenuText() {
-  return [
-    BOT_HEADER,
-    `✱اوامــر ${BOT_NAME}✱`,
-    DECOR_DIVIDER,
-    "",
-    "1_زخرفة 𝐃𝐄𝐂𝐎𝐑 (✨)",
-    "",
-    "2_اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒 (🎮)",
-    "",
-    "3_التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍 (🖼️)",
-    "",
-    "4_اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑 (🕌)",
-    "",
-    "5_اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍 (👑)",
-    "",
-    "رد على هذه الرسالة برقم القائمة✨"
-  ].join("\n");
+  return formatBox(
+    `اوامــر ${BOT_NAME}`,
+    [
+      "1_زخرفة 𝐃𝐄𝐂𝐎𝐑 (✨)",
+      "2_اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒 (🎮)",
+      "3_التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍 (🖼️)",
+      "4_اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑 (🕌)",
+      "5_اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍 (👑)",
+      "6_المطورين 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑𝐒 (👨‍💻)"
+    ],
+    "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+  );
+}
+
+function developersMenuText() {
+  return formatBox(
+    "المطورين 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑𝐒",
+    [
+      "1_المطور 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑 (👨‍💻)",
+      "2_تواصل مع المطور 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 (📩)",
+      "3_إبلاغ عن خطأ 𝐁𝐔𝐆 𝐑𝐄𝐏𝐎𝐑𝐓 (🐛)",
+      "4_اقتراح 𝐒𝐔𝐆𝐆𝐄𝐒𝐓𝐈𝐎𝐍 (💡)",
+      "5_إصدار البوت 𝐕𝐄𝐑𝐒𝐈𝐎𝐍 (🤖)",
+      "6_قائمة المجموعات 𝐆𝐑𝐎𝐔𝐏𝐒 𝐋𝐈𝐒𝐓 (👥)"
+    ],
+    "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+  );
 }
 
 function categoryMenuText(num) {
   const n = String(num).trim();
   if (n === "1") {
-    return formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", [
-      "1_زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑 (✨)",
-      "2_زخرفة عربي 𝐀𝐑𝐀𝐁𝐈𝐂 𝐃𝐄𝐂𝐎𝐑 (🖋️)",
-      "3_زخرفة انجليزي 𝐄𝐍𝐆𝐋𝐈𝐒𝐇 𝐃𝐄𝐂𝐎𝐑 (🔤)",
-      "4_خطوط 𝐅𝐎𝐍𝐓𝐒 (✍️)",
-      "5_رموز 𝐒𝐘𝐌𝐁𝐎𝐋𝐒 (⭐)",
-      "",
-      "رد على هذه القائمة بالرقم المطلوب✨"
-    ]);
+    return formatBox(
+      "زخرفة 𝐃𝐄𝐂𝐎𝐑",
+      [
+        "1_زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑 (✨)",
+        "2_زخرفة عربي 𝐀𝐑𝐀𝐁𝐈𝐂 𝐃𝐄𝐂𝐎𝐑 (🖋️)",
+        "3_زخرفة انجليزي 𝐄𝐍𝐆𝐋𝐈𝐒𝐇 𝐃𝐄𝐂𝐎𝐑 (🔤)",
+        "4_خطوط 𝐅𝐎𝐍𝐓𝐒 (✍️)",
+        "5_رموز 𝐒𝐘𝐌𝐁𝐎𝐋𝐒 (⭐)"
+      ],
+      "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+    );
   }
   if (n === "2") {
-    return formatBox("اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒", [
-      "1_حجرة ورقة مقص 𝐑𝐎𝐂𝐊 𝐏𝐀𝐏𝐄𝐑 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)",
-      "2_تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑 (🔢)",
-      "3_اكس او 𝐗𝐎 (❌)",
-      "4_اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒 (❓)",
-      "5_نرد 𝐃𝐈𝐂𝐄 (🎲)",
-      "6_نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄 (❤️)",
-      "7_البنك 𝐁𝐀𝐍𝐊 (🏦)",
-      "8_هدية يومية 𝐃𝐀𝐈𝐋𝐘 𝐆𝐈𝐅𝐓 (🎁)",
-      "9_عمل يومي 𝐃𝐀𝐈𝐋𝐘 𝐖𝐎𝐑𝐊 (⛏️)",
-      "10_البرج 100 طابق 𝐓𝐎𝐖𝐄𝐑 (🏰)",
-      "11_متجر الألقاب 𝐓𝐈𝐓𝐋𝐄𝐒 𝐒𝐇𝐎𝐏 (🏅)",
-      "12_متجر الأسلحة والدروع 𝐖𝐄𝐀𝐏𝐎𝐍𝐒 (⚔️)",
-      "13_المزرعة والتصنيف 𝐅𝐀𝐑𝐌 (🌾)",
-      "",
-      "رد على هذه القائمة بالرقم المطلوب✨"
-    ]);
+    return formatBox(
+      "اوامـر الالعـاب 𝐆𝐀𝐌𝐄𝐒",
+      [
+        "1_حجرة ورقة مقص 𝐑𝐎𝐂𝐊 𝐏𝐀𝐏𝐄𝐑 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)",
+        "2_تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑 (🔢)",
+        "3_اكس او 𝐗𝐎 (❌)",
+        "4_اسئلة 𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐒 (❓)",
+        "5_نرد 𝐃𝐈𝐂𝐄 (🎲)",
+        "6_نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄 (❤️)",
+        "7_البنك 𝐁𝐀𝐍𝐊 (🏦)",
+        "8_هدية يومية 𝐃𝐀𝐈𝐋𝐘 𝐆𝐈𝐅𝐓 (🎁)",
+        "9_عمل يومي 𝐃𝐀𝐈𝐋𝐘 𝐖𝐎𝐑𝐊 (⛏️)",
+        "10_البرج 100 طابق 𝐓𝐎𝐖𝐄𝐑 (🏰)",
+        "11_متجر الألقاب 𝐓𝐈𝐓𝐋𝐄𝐒 𝐒𝐇𝐎𝐏 (🏅)",
+        "12_متجر الأسلحة والدروع 𝐖𝐄𝐀𝐏𝐎𝐍𝐒 (⚔️)",
+        "13_المزرعة والتصنيف 𝐅𝐀𝐑𝐌 (🌾)"
+      ],
+      "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+    );
   }
   if (n === "3") {
-    return formatBox("التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍", [
-      "1_صورة 𝐏𝐇𝐎𝐓𝐎 (🖼️)",
-      "2_خلفيات 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑𝐒 (🌌)",
-      "3_انمي 𝐀𝐍𝐈𝐌𝐄 (🌸)",
-      "4_افتار 𝐀𝐕𝐀𝐓𝐀𝐑 (👤)",
-      "5_بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓 (📌)",
-      "6_تيك توك 𝐓𝐈𝐊𝐓𝐎𝐊 (🎬)",
-      "7_الدردشة مع ريزي 𝐑𝐈𝐙𝐄 𝐂𝐇𝐀𝐓 (🌿)",
-      "",
-      "رد على هذه القائمة بالرقم المطلوب✨"
-    ]);
+    return formatBox(
+      "التطبيقات 𝐄𝐗𝐇𝐈𝐁𝐈𝐓𝐈𝐎𝐍",
+      [
+        "1_صورة 𝐏𝐇𝐎𝐓𝐎 (🖼️)",
+        "2_خلفيات 𝐖𝐀𝐋𝐋𝐏𝐀𝐏𝐄𝐑𝐒 (🌌)",
+        "3_انمي 𝐀𝐍𝐈𝐌𝐄 (🌸)",
+        "4_افتار 𝐀𝐕𝐀𝐓𝐀𝐑 (👤)",
+        "5_بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓 (📌)",
+        "6_تيك توك 𝐓𝐈𝐊𝐓𝐎𝐊 (🎬)",
+        "7_الدردشة مع ريزي 𝐑𝐈𝐙𝐄 𝐂𝐇𝐀𝐓 (🌿)"
+      ],
+      "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+    );
   }
   if (n === "4") {
-    return formatBox("اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑", [
-      "1_مواقيت الصلاة 𝐏𝐑𝐀𝐘𝐄𝐑 𝐓𝐈𝐌𝐄𝐒 (🕌)",
-      "2_الصلاة القادمة 𝐍𝐄𝐗𝐓 𝐏𝐑𝐀𝐘𝐄𝐑 (⏰)",
-      "3_أذكار الصباح 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌅)",
-      "4_أذكار المساء 𝐄𝐕𝐄𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌙)",
-      "5_آية عشوائية 𝐑𝐀𝐍𝐃𝐎𝐌 𝐀𝐘𝐀𝐇 (📖)",
-      "6_حديث عشوائي 𝐑𝐀𝐍𝐃𝐎𝐌 𝐇𝐀𝐃𝐈𝐓𝐇 (🤲)",
-      "",
-      "رد على هذه القائمة بالرقم المطلوب✨"
-    ]);
+    return formatBox(
+      "اوامـر الصـلاة 𝐏𝐑𝐀𝐘𝐄𝐑",
+      [
+        "1_مواقيت الصلاة 𝐏𝐑𝐀𝐘𝐄𝐑 𝐓𝐈𝐌𝐄𝐒 (🕌)",
+        "2_الصلاة القادمة 𝐍𝐄𝐗𝐓 𝐏𝐑𝐀𝐘𝐄𝐑 (⏰)",
+        "3_أذكار الصباح 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌅)",
+        "4_أذكار المساء 𝐄𝐕𝐄𝐍𝐈𝐍𝐆 𝐀𝐃𝐇𝐊𝐀𝐑 (🌙)",
+        "5_آية عشوائية 𝐑𝐀𝐍𝐃𝐎𝐌 𝐀𝐘𝐀𝐇 (📖)",
+        "6_حديث عشوائي 𝐑𝐀𝐍𝐃𝐎𝐌 𝐇𝐀𝐃𝐈𝐓𝐇 (🤲)"
+      ],
+      "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+    );
   }
   if (n === "5") {
-    return formatBox("اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍", [
-      "1_طرد 𝐊𝐈𝐂𝐊 (🚫)",
-      "2_حظر 𝐁𝐀𝐍 (⛔)",
-      "3_فك حظر 𝐔𝐍𝐁𝐀𝐍 (✅)",
-      "4_كتم 𝐌𝐔𝐓𝐄 (🔇)",
-      "5_فك كتم 𝐔𝐍𝐌𝐔𝐓𝐄 (🔊)",
-      "6_تثبيت 𝐏𝐈𝐍 (📌)",
-      "7_حذف رسالة 𝐃𝐄𝐋𝐄𝐓𝐄 (🗑️)",
-      "8_منشن الكل 𝐌𝐄𝐍𝐓𝐈𝐎𝐍 𝐀𝐋𝐋 (📢)",
-      "9_حماية الاسم 𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🛡️)",
-      "10_حماية الصورة 𝐏𝐇𝐎𝐓𝐎 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🖼️)",
-      "11_حماية الوصف 𝐃𝐄𝐒𝐂𝐑𝐈𝐏𝐓𝐈𝐎𝐍 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (📝)",
-      "12_حماية الكنيات 𝐍𝐈𝐂𝐊𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🏷️)",
-      "13_إلغاء البرج 𝐂𝐀𝐍𝐂𝐄𝐋 𝐓𝐎𝐖𝐄𝐑 (🏰)",
-      "",
-      "رد على هذه القائمة بالرقم المطلوب✨"
-    ]);
+    return formatBox(
+      "اوامـر الادمن 𝐀𝐃𝐌𝐈𝐍",
+      [
+        "1_طرد 𝐊𝐈𝐂𝐊 (🚫)",
+        "2_حظر 𝐁𝐀𝐍 (⛔)",
+        "3_فك_حظر 𝐔𝐍𝐁𝐀𝐍 (✅)",
+        "4_كتم 𝐌𝐔𝐓𝐄 (🔇)",
+        "5_فك_كتم 𝐔𝐍𝐌𝐔𝐓𝐄 (🔊)",
+        "6_تثبيت 𝐏𝐈𝐍 (📌)",
+        "7_حذف_رسالة 𝐃𝐄𝐋𝐄𝐓𝐄 (🗑️)",
+        "8_منشن_الكل 𝐌𝐄𝐍𝐓𝐈𝐎𝐍 𝐀𝐋𝐋 (📢)",
+        "9_حماية_الاسم 𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🛡️)",
+        "10_حماية_الصورة 𝐏𝐇𝐎𝐓𝐎 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🖼️)",
+        "11_حماية_الوصف 𝐃𝐄𝐒𝐂𝐑𝐈𝐏𝐓𝐈𝐎𝐍 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (📝)",
+        "12_حماية_الكنيات 𝐍𝐈𝐂𝐊𝐍𝐀𝐌𝐄 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍 (🏷️)",
+        "13_إلغاء_البرج 𝐂𝐀𝐍𝐂𝐄𝐋 𝐓𝐎𝐖𝐄𝐑 (🏰)"
+      ],
+      "اڪتب رقم الامر المراد استعماله•-•🪷✨"
+    );
   }
+  if (n === "6") return developersMenuText();
   return null;
 }
 
-function subOptionAction(menu, num) {
+function subOptionAction(menu, num, sessionKey) {
   const n = String(num).trim();
+  if (menu === "6") {
+    const devMap = {
+      "1": "CMD:المطور",
+      "2": "CMD:تواصل",
+      "3": () => {
+        pendingInput.set(sessionKey, "bug");
+        return formatBox("إبلاغ عن خطأ 𝐁𝐔𝐆 𝐑𝐄𝐏𝐎𝐑𝐓", ["اكتب وصف الخطأ الآن في رسالة."]);
+      },
+      "4": () => {
+        pendingInput.set(sessionKey, "suggestion");
+        return formatBox("اقتراح 𝐒𝐔𝐆𝐆𝐄𝐒𝐓𝐈𝐎𝐍", ["اكتب اقتراحك الآن في رسالة."]);
+      },
+      "5": "CMD:الإصدار",
+      "6": "CMD:المجموعات"
+    };
+    const item = devMap[n];
+    return typeof item === "function" ? item() : item || null;
+  }
   if (menu === "1") {
     const map = {
-      "1": formatBox("زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑", ["أرسل: /تغيير_اسم + الاسم"]),
-      "2": formatBox("زخرفة عربي 𝐀𝐑𝐀𝐁𝐈𝐂 𝐃𝐄𝐂𝐎𝐑", ["أرسل: /زخرفة + النص العربي"]),
-      "3": formatBox("زخرفة انجليزي 𝐄𝐍𝐆𝐋𝐈𝐒𝐇 𝐃𝐄𝐂𝐎𝐑", ["أرسل: /زخرفة + النص الإنجليزي"]),
+      "1": () => {
+        pendingInput.set(sessionKey, "name");
+        return formatBox("زخرفة اسم 𝐍𝐀𝐌𝐄 𝐃𝐄𝐂𝐎𝐑", ["أرسل الاسم الجديد الآن."]);
+      },
+      "2": () => {
+        pendingInput.set(sessionKey, "decor");
+        return formatBox("زخرفة عربي 𝐀𝐑𝐀𝐁𝐈𝐂 𝐃𝐄𝐂𝐎𝐑", ["أرسل النص العربي الآن."]);
+      },
+      "3": () => {
+        pendingInput.set(sessionKey, "decor");
+        return formatBox("زخرفة انجليزي 𝐄𝐍𝐆𝐋𝐈𝐒𝐇 𝐃𝐄𝐂𝐎𝐑", ["أرسل النص الإنجليزي الآن."]);
+      },
       "4": formatBox("خطوط 𝐅𝐎𝐍𝐓𝐒", ["✦ ࢪيـزي ✦", "❖ ــ ريـزي ــ ❖", "『 ريزي 』"]),
       "5": formatBox("رموز 𝐒𝐘𝐌𝐁𝐎𝐋𝐒", ["❀ ❦ ❖ ✦ ✧ ❂ ⋆ ♕"])
     };
-    return map[n] || null;
+    const item = map[n];
+    return typeof item === "function" ? item() : item || null;
   }
   if (menu === "2") {
     const map = {
@@ -644,7 +729,10 @@ function subOptionAction(menu, num) {
       "3": "CMD:اكس_او",
       "4": "CMD:اسئلة",
       "5": "CMD:نرد",
-      "6": formatBox("نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄", ["أرسل: /حب الاسم1 + الاسم2"]),
+      "6": () => {
+        pendingInput.set(sessionKey, "love");
+        return formatBox("نسبة الحب 𝐋𝐎𝐕𝐄 𝐏𝐄𝐑𝐂𝐄𝐍𝐓𝐀𝐆𝐄", ["أرسل الاسمين هكذا: احمد + سارة"]);
+      },
       "7": "CMD:حسابي",
       "8": "CMD:هدية",
       "9": "CMD:عمل",
@@ -653,45 +741,59 @@ function subOptionAction(menu, num) {
       "12": "CMD:أسلحة",
       "13": "CMD:مزرعة"
     };
-    return map[n] || null;
+    const item = map[n];
+    return typeof item === "function" ? item() : item || null;
   }
   if (menu === "3") {
     const map = {
-      "1": formatBox("صورة 𝐏𝐇𝐎𝐓𝐎", ["أرسل: /صورة + وصف الصورة"]),
+      "1": () => {
+        pendingInput.set(sessionKey, "photo");
+        return formatBox("صورة 𝐏𝐇𝐎𝐓𝐎", ["أرسل وصف الصورة الآن."]);
+      },
       "2": "CMD:خلفيات",
       "3": "CMD:انمي",
       "4": "CMD:افتار",
-      "5": formatBox("بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓", ["أرسل: /بنترست + وصف البحث"]),
-      "6": formatBox("تيك توك 𝐓𝐈𝐊𝐓𝐎𝐊", ["أرسل: /تيكتوك + وصف المقطع"]),
-      "7": formatBox("الدردشة مع ريزي 𝐑𝐈𝐙𝐄 𝐂𝐇𝐀𝐓", ["أرسل: /ريزي + كلامك"])
+      "5": () => {
+        pendingInput.set(sessionKey, "pinterest");
+        return formatBox("بنترست 𝐏𝐈𝐍𝐓𝐄𝐑𝐄𝐒𝐓", ["أرسل وصف البحث الآن."]);
+      },
+      "6": () => {
+        pendingInput.set(sessionKey, "tiktok");
+        return formatBox("تيك توك 𝐓𝐈𝐊𝐓𝐎𝐊", ["أرسل وصف المقطع الآن."]);
+      },
+      "7": () => {
+        pendingInput.set(sessionKey, "rize");
+        return formatBox("الدردشة مع ريزي 𝐑𝐈𝐙𝐄 𝐂𝐇𝐀𝐓", ["أرسل رسالتك لريزي الآن."]);
+      }
     };
-    return map[n] || null;
+    const item = map[n];
+    return typeof item === "function" ? item() : item || null;
   }
   if (menu === "4") {
     const map = {
       "1": "CMD:الصلاة",
-      "2": formatBox("الصلاة القادمة 𝐍𝐄𝐗𝐓 𝐏𝐑𝐀𝐘𝐄𝐑", ["استخدم /الصلاة لعرض المواقيت حسب مدينتك."]),
-      "3": "CMD:اذكار_الصباح",
-      "4": "CMD:اذكار_المساء",
-      "5": "CMD:اية",
+      "2": "CMD:الصلاة",
+      "3": "CMD:أذكار_الصباح",
+      "4": "CMD:أذكار_المساء",
+      "5": "CMD:آية",
       "6": "CMD:حديث"
     };
     return map[n] || null;
   }
   if (menu === "5") {
     const map = {
-      "1": formatBox("طرد 𝐊𝐈𝐂𝐊", ["رد على العضو واكتب: /طرد"]),
-      "2": formatBox("حظر 𝐁𝐀𝐍", ["رد على العضو واكتب: /حظر"]),
-      "3": formatBox("فك حظر 𝐔𝐍𝐁𝐀𝐍", ["أرسل: /فكحظر + الآيدي"]),
+      "1": formatBox("طرد 𝐊𝐈𝐂𝐊", ["رد على رسالة العضو واكتب: /طرد"]),
+      "2": formatBox("حظر 𝐁𝐀𝐍", ["رد على رسالة العضو واكتب: /حظر"]),
+      "3": formatBox("فك حظر 𝐔𝐍𝐁𝐀𝐍", ["أرسل: /فك_حظر + الآيدي"]),
       "4": "CMD:كتم",
-      "5": "CMD:فككتم",
+      "5": "CMD:فك_كتم",
       "6": "CMD:تثبيت",
-      "7": "CMD:حذف",
-      "8": "CMD:منشنالكل",
-      "9": "CMD:حمايةالاسم",
-      "10": "CMD:حمايةالصورة",
-      "11": "CMD:حمايةالوصف",
-      "12": "CMD:حمايةالكنيات",
+      "7": "CMD:حذف_رسالة",
+      "8": "CMD:منشن_الكل",
+      "9": "CMD:حماية_الاسم",
+      "10": "CMD:حماية_الصورة",
+      "11": "CMD:حماية_الوصف",
+      "12": "CMD:حماية_الكنيات",
       "13": "CMD:إلغاء_البرج"
     };
     return map[n] || null;
@@ -712,7 +814,7 @@ const TOWER_SKILLS = [
   { id: "nova", name: "انفجار البرج", cost: 45, mult: 3.1 }
 ];
 
-const savedTowerRooms = loadJsonFile(TOWER_FILE);
+const savedTowerRooms = loadJsonFile(TOWER_FILE, {});
 const towerRooms = new Map(Object.entries(savedTowerRooms || {}));
 
 function saveTowerRooms() {
@@ -726,7 +828,7 @@ function getTowerRoom(threadID) {
 function createTowerPlayer(uid, name) {
   return {
     uid: String(uid),
-    name: name || `لاعب ${String(uid).slice(-4)}`,
+    name: name || getUser(uid).name,
     hp: 100,
     maxHp: 100,
     energy: 100,
@@ -767,7 +869,8 @@ function formatTowerBattle(room) {
   const e = room.enemy;
   const playersLines = room.players.map((pl, idx) => {
     const marker = idx === room.turnIndex ? "👉 " : "• ";
-    return `${marker}${pl.name} (Lv.${pl.level}/99) | ❤️ ${pl.hp}/${pl.maxHp} | ⚡ ${pl.energy}/${pl.maxEnergy}`;
+    const realName = getUser(pl.uid).name || pl.name;
+    return `${marker}${realName} (Lv.${pl.level}/99) | ❤️ ${pl.hp}/${pl.maxHp} | ⚡ ${pl.energy}/${pl.maxEnergy}`;
   });
   return formatBox(`البرج — الطابق ${room.floor}/100`, [
     `الخصم: ${e.name} | ❤️ ${e.hp}/${e.maxHp}`,
@@ -797,19 +900,31 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
   const uid = String(senderID);
   let room = getTowerRoom(tid);
 
-  if (["الغاءالبرج", "إلغاءالبرج", "إلغاء_البرج"].includes(command)) {
-    if (!isAdminNow) return safeSend(api, tid, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن فقط."]));
+  if (["الغاءالبرج", "إلغاءالبرج"].includes(command)) {
+    if (!isAdminNow) {
+      safeSend(api, tid, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن فقط."]));
+      return true;
+    }
     towerRooms.delete(tid);
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["تم إلغاء غرفة البرج."]));
+    safeSend(api, tid, messageID, formatBox("البرج", ["تم إلغاء غرفة البرج."]));
+    return true;
   }
 
   if (command === "برج" || command === "برجثنائي") {
+    const bankUser = getUser(uid);
+    if (!room) {
+      if (!checkAndSetCooldown(api, tid, messageID, bankUser, "tower", "tower", "البرج", false)) {
+        saveStore();
+        return true;
+      }
+      saveStore();
+    }
     const mode = command === "برجثنائي" || args[0] === "2" ? 2 : 1;
     room = {
       mode,
       floor: 1,
-      players: [createTowerPlayer(uid, getUser(uid).name)],
+      players: [createTowerPlayer(uid, bankUser.name)],
       turnIndex: 0,
       enemy: spawnTowerEnemy(1),
       awaitingNext: false,
@@ -818,73 +933,117 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
     };
     towerRooms.set(tid, room);
     saveTowerRooms();
-    return sendEmeraldCard(api, tid, messageID, "بدء مغامرة البرج", [
-      mode === 2 ? "وضع لاعبين — اكتب /انضمام للّاعب الثاني." : "وضع لاعب واحد — الطابق 1 جاهز.",
-      "اختر: /اختيار_قدرة [flame|aegis|pulse]",
-      "و /اختيار_مهارة [slash|heal|nova]"
-    ], "برج 100 طابق");
+    safeSend(
+      api,
+      tid,
+      messageID,
+      formatBox("بدء مغامرة البرج", [
+        mode === 2 ? "وضع لاعبين — اكتب /انضمام للّاعب الثاني." : "وضع لاعب واحد — الطابق 1 جاهز.",
+        "اختر: /اختيار_قدرة [flame|aegis|pulse]",
+        "و /اختيار_مهارة [slash|heal|nova]"
+      ])
+    );
+    return true;
   }
 
   if (command === "انضمام") {
-    if (!room || room.mode !== 2 || room.players.length >= 2) return safeSend(api, tid, messageID, formatBox("البرج", ["لا يمكن الانضمام الآن."]));
-    if (room.players[0].uid === uid) return safeSend(api, tid, messageID, formatBox("البرج", ["أنت اللاعب الأول بالفعل."]));
+    if (!room || room.mode !== 2 || room.players.length >= 2) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["لا يمكن الانضمام الآن."]));
+      return true;
+    }
+    if (room.players[0].uid === uid) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["أنت اللاعب الأول بالفعل."]));
+      return true;
+    }
     room.players.push(createTowerPlayer(uid, getUser(uid).name));
     room.started = true;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["انضم اللاعب الثاني!"]));
+    safeSend(api, tid, messageID, formatBox("البرج", ["انضم اللاعب الثاني!"]));
+    return true;
   }
 
   if (!room) return false;
   const playerIdx = room.players.findIndex((p) => p.uid === uid);
 
-  if (["اختيارقدرة", "اختيار_قدرة"].includes(command)) {
+  if (command === "اختيارقدرة") {
     if (playerIdx === -1) return true;
     const chosen = TOWER_ABILITIES.find((a) => a.id === (args[0] || "").toLowerCase());
-    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: flame أو aegis أو pulse"]));
+    if (!chosen) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["اختر: flame أو aegis أو pulse"]));
+      return true;
+    }
     room.players[playerIdx].ability = chosen;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت قدرتك: ${chosen.name}`]));
+    safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت قدرتك: ${chosen.name}`]));
+    return true;
   }
 
-  if (["اختيارمهارة", "اختيار_مهارة"].includes(command)) {
+  if (command === "اختيارمهارة") {
     if (playerIdx === -1) return true;
     const chosen = TOWER_SKILLS.find((s) => s.id === (args[0] || "").toLowerCase());
-    if (!chosen) return safeSend(api, tid, messageID, formatBox("البرج", ["اختر: slash أو heal أو nova"]));
+    if (!chosen) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["اختر: slash أو heal أو nova"]));
+      return true;
+    }
     room.players[playerIdx].skill = chosen;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت مهارتك: ${chosen.name}`]));
+    safeSend(api, tid, messageID, formatBox("البرج", [`تم تثبيت مهارتك: ${chosen.name}`]));
+    return true;
   }
 
-  if (["حالةالبرج", "حالة_البرج"].includes(command)) return safeSend(api, tid, messageID, formatTowerBattle(room));
-
-  if (["متجرالبرج", "متجر_البرج"].includes(command)) {
-    if (!room.shopOpen) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["متجر البرج يظهر كل 5 طوابق."]));
-    return sendEmeraldCard(api, tid, messageID, `متجر الطابق ${room.floor}`, towerShopItems(room.floor).map((i) => `${i.id}. ${i.name} — ${i.cost}`), "متجر البرج");
+  if (command === "حالةالبرج") {
+    safeSend(api, tid, messageID, formatTowerBattle(room));
+    return true;
   }
 
-  if (["شراءبرج", "شراء_برج"].includes(command)) {
+  if (command === "متجرالبرج") {
+    if (!room.shopOpen) {
+      safeSend(api, tid, messageID, formatBox("متجر البرج", ["متجر البرج يظهر كل 5 طوابق."]));
+      return true;
+    }
+    safeSend(
+      api,
+      tid,
+      messageID,
+      formatBox(`متجر الطابق ${room.floor}`, towerShopItems(room.floor).map((i) => `${i.id}. ${i.name} — ${i.cost}`))
+    );
+    return true;
+  }
+
+  if (command === "شراءبرج") {
     if (!room.shopOpen || playerIdx === -1) return true;
     const p = room.players[playerIdx];
     const item = towerShopItems(room.floor).find((i) => i.id === Number(args[0]));
-    if (!item || p.towerCoins < item.cost) return safeSend(api, tid, messageID, formatBox("متجر البرج", ["رصيد البرج غير كافٍ."]));
+    if (!item || p.towerCoins < item.cost) {
+      safeSend(api, tid, messageID, formatBox("متجر البرج", ["رصيد البرج غير كافٍ."]));
+      return true;
+    }
     p.towerCoins -= item.cost;
     if (item.type === "potion") p.potions += item.value;
     else if (item.type === "energy") p.energy = Math.min(p.maxEnergy, p.energy + item.value);
     else p.resources.push(item.value);
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("متجر البرج", [`تم شراء: ${item.name}`]));
+    safeSend(api, tid, messageID, formatBox("متجر البرج", [`تم شراء: ${item.name}`]));
+    return true;
   }
 
   if (command === "التالي") {
-    if (!room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهِ المعركة الحالية أولاً."]));
-    if (room.floor >= 100) return safeSend(api, tid, messageID, formatBox("البرج", ["أنهيت البرج!"]));
+    if (!room.awaitingNext) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["أنهِ المعركة الحالية أولاً."]));
+      return true;
+    }
+    if (room.floor >= 100) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["أنهيت البرج!"]));
+      return true;
+    }
     room.floor += 1;
     room.awaitingNext = false;
     room.shopOpen = room.floor % 5 === 0;
     room.enemy = spawnTowerEnemy(room.floor);
     room.turnIndex = 0;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatTowerBattle(room));
+    safeSend(api, tid, messageID, formatTowerBattle(room));
+    return true;
   }
 
   if (command === "استراحة") {
@@ -893,41 +1052,60 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
       pl.energy = pl.maxEnergy;
     });
     saveTowerRooms();
-    return safeSend(api, tid, messageID, formatBox("البرج", ["اكتملت الصحة والطاقة."]));
+    safeSend(api, tid, messageID, formatBox("البرج", ["اكتملت الصحة والطاقة."]));
+    return true;
   }
 
   if (["هجوم", "قدرتي", "مهارتي", "جرعة"].includes(command)) {
-    if (room.awaitingNext) return safeSend(api, tid, messageID, formatBox("البرج", ["اكتب /التالي أو /استراحة."]));
+    if (room.awaitingNext) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["اكتب /التالي أو /استراحة."]));
+      return true;
+    }
     const active = room.players[room.turnIndex];
-    if (!active || active.uid !== uid) return safeSend(api, tid, messageID, formatBox("البرج", ["ليس دورك الآن!"]));
+    if (!active || active.uid !== uid) {
+      safeSend(api, tid, messageID, formatBox("البرج", ["ليس دورك الآن!"]));
+      return true;
+    }
 
     let actionMsg = "";
     if (command === "جرعة") {
-      if (active.potions <= 0) return safeSend(api, tid, messageID, formatBox("البرج", ["لا تملك جرعات."]));
+      if (active.potions <= 0) {
+        safeSend(api, tid, messageID, formatBox("البرج", ["لا تملك جرعات."]));
+        return true;
+      }
       active.potions -= 1;
       active.hp = Math.min(active.maxHp, active.hp + 45);
-      actionMsg = `${active.name} استخدم جرعة (+45 HP).`;
+      actionMsg = `${getUser(uid).name} استخدم جرعة (+45 HP).`;
     } else if (command === "قدرتي") {
-      if (!active.ability) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر قدرة بعد."]));
+      if (!active.ability) {
+        safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر قدرة بعد."]));
+        return true;
+      }
       const dmg = Math.floor((18 + active.level * 5) * (active.ability.id === "flame" ? 1.15 : 1.0));
       room.enemy.hp = Math.max(0, room.enemy.hp - dmg);
-      actionMsg = `${active.name} فعّل ${active.ability.name} (-${dmg}).`;
+      actionMsg = `${getUser(uid).name} فعّل ${active.ability.name} (-${dmg}).`;
     } else if (command === "مهارتي") {
-      if (!active.skill) return safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر مهارة بعد."]));
-      if (active.energy < active.skill.cost) return safeSend(api, tid, messageID, formatBox("البرج", ["طاقتك غير كافية."]));
+      if (!active.skill) {
+        safeSend(api, tid, messageID, formatBox("البرج", ["لم تختر مهارة بعد."]));
+        return true;
+      }
+      if (active.energy < active.skill.cost) {
+        safeSend(api, tid, messageID, formatBox("البرج", ["طاقتك غير كافية."]));
+        return true;
+      }
       active.energy -= active.skill.cost;
       if (active.skill.heal) {
         active.hp = Math.min(active.maxHp, active.hp + active.skill.heal);
-        actionMsg = `${active.name} استخدم ${active.skill.name} (+${active.skill.heal} HP).`;
+        actionMsg = `${getUser(uid).name} استخدم ${active.skill.name} (+${active.skill.heal} HP).`;
       } else {
         const dmg = Math.floor((20 + active.level * 6) * active.skill.mult);
         room.enemy.hp = Math.max(0, room.enemy.hp - dmg);
-        actionMsg = `${active.name} أطلق ${active.skill.name} (-${dmg}).`;
+        actionMsg = `${getUser(uid).name} أطلق ${active.skill.name} (-${dmg}).`;
       }
     } else {
       const dmg = Math.floor((15 + active.level * 4) * (active.ability && active.ability.id === "flame" ? 1.15 : 1.0));
       room.enemy.hp = Math.max(0, room.enemy.hp - dmg);
-      actionMsg = `${active.name} هاجم (-${dmg}).`;
+      actionMsg = `${getUser(uid).name} هاجم (-${dmg}).`;
     }
 
     if (room.enemy.hp <= 0) {
@@ -947,7 +1125,8 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
       room.awaitingNext = true;
       room.shopOpen = (room.floor + 1) % 5 === 0;
       saveTowerRooms();
-      return sendEmeraldCard(api, tid, messageID, "فوز في الطابق", [actionMsg, `+${expGain} EXP | +${coinGain} عملة`, "اكتب /التالي أو /استراحة"], "انتصار البرج");
+      safeSend(api, tid, messageID, formatBox("فوز في الطابق", [actionMsg, `+${expGain} EXP | +${coinGain} عملة`, "اكتب /التالي أو /استراحة"]));
+      return true;
     }
 
     const defMult = active.ability && active.ability.id === "aegis" ? 0.8 : 1.0;
@@ -959,7 +1138,8 @@ function handleTowerCommands(api, threadID, messageID, senderID, command, args, 
     }
     room.turnIndex = (room.turnIndex + 1) % room.players.length;
     saveTowerRooms();
-    return safeSend(api, tid, messageID, `${actionMsg}\n👹 ${room.enemy.name} (-${eDmg} HP)\n\n${formatTowerBattle(room)}`);
+    safeSend(api, tid, messageID, `${actionMsg}\n👹 ${room.enemy.name} (-${eDmg} HP)\n\n${formatTowerBattle(room)}`);
+    return true;
   }
 
   return false;
@@ -983,13 +1163,15 @@ async function sendImageFromSearch(api, threadID, messageID, query, caption) {
   const clean = cleanQuery(query) || "anime";
   const foundUrl = await searchImageUrl(clean);
   if (!foundUrl) return safeSend(api, threadID, messageID, formatBox(caption, [`لم أجد نتيجة لـ: ${clean}`]));
-  const tempPath = path.join(CACHE_DIR, `${Date.now()}_img.jpg`);
+  const tempPath = path.join(DATA_DIR, `${Date.now()}_img.jpg`);
   try {
     const imgRes = await axios.get(foundUrl, { responseType: "arraybuffer", timeout: 20000 });
     fs.writeFileSync(tempPath, Buffer.from(imgRes.data));
-    safeSend(api, threadID, messageID, formatBox(caption, [`🔍 ${clean}`]), { attachment: fs.createReadStream(tempPath) }, () => safeUnlink(tempPath));
+    safeSend(api, threadID, messageID, formatBox(caption, [`🔍 ${clean}`]), { attachment: fs.createReadStream(tempPath) }, () => {
+      try { fs.unlinkSync(tempPath); } catch (_) {}
+    });
   } catch (_) {
-    safeUnlink(tempPath);
+    try { fs.unlinkSync(tempPath); } catch (_) {}
     safeSend(api, threadID, messageID, formatBox(caption, [foundUrl]));
   }
 }
@@ -1004,89 +1186,149 @@ function rizeCuteReply(prompt) {
 async function executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, commandRaw, args = []) {
   const sessionKey = `${threadID}:${senderID}`;
   const command = normalizeText(commandRaw || "");
+  syncFbUserName(api, senderID, user);
+  trackGroup(api, threadID);
 
   if (handleTowerCommands(api, threadID, messageID, senderID, command, args, isAdminNow)) return;
+
   if (["اوامر", "قائمة", "menu", "help", "بوت"].includes(command)) {
-    return sendEmeraldCard(
-      api,
-      threadID,
-      messageID,
-      `أوامر ${BOT_NAME}`,
-      [
-        "1_زخرفة | 2_الألعاب | 3_التطبيقات",
-        "4_الصلاة | 5_الأدمن",
-        `الرصيد: ${user.balance} | الخزنة: ${user.vault}`
-      ],
-      "القائمة الرئيسية",
-      "main"
-    );
+    return sendMenu(api, threadID, messageID, mainMenuText(), "main");
+  }
+
+  if (command === "كولداون") {
+    const now = Date.now();
+    const mult = getWealthMultiplier(user);
+    const items = [
+      ["سطو", "robBank", false],
+      ["عمل", "work", false],
+      ["هدية", "daily", false],
+      ["برج", "tower", false],
+      ["مبارزة", "pvp", true],
+      ["تحويل", "transfer", true],
+      ["الخزنة", "vaultOps", true],
+      ["حصاد", "harvest", true],
+      ["رهان", "bet", true],
+      ["سرقة", "steal", true],
+      ["شراء", "shopBuy", true]
+    ];
+    const lines = [`معامل الثروة: ${mult.toFixed(2)}x (الثروة: ${getUserWealth(user)})`];
+    for (const [label, key, scale] of items) {
+      const cd = getCommandCooldownMs(user, key, scale);
+      const rem = (user.cooldowns && user.cooldowns[key] ? user.cooldowns[key] : 0) + cd - now;
+      lines.push(`• ${label}: ${rem > 0 ? formatDuration(rem) : "جاهز ✅"}`);
+    }
+    return safeSend(api, threadID, messageID, formatBox("حالة الكولداون", lines));
+  }
+
+  if (["المطورين", "مطورين"].includes(command)) {
+    return sendMenu(api, threadID, messageID, developersMenuText(), "6");
   }
 
   if (command === "المطور") {
     const dev = DEVELOPERS[0];
-    const imgPath = resolveRezeImagePath();
-    const body = formatBox("المطور", [`الاسم: ${dev.name}`, `الرابط: ${dev.url}`]);
-    if (imgPath) return safeSend(api, threadID, messageID, body, { attachment: fs.createReadStream(imgPath) });
-    return safeSend(api, threadID, messageID, body);
+    return safeSend(api, threadID, messageID, formatBox("المطور 𝐃𝐄𝐕𝐄𝐋𝐎𝐏𝐄𝐑", [`الاسم: ${dev.name}`, `الرابط: ${dev.url}`]));
+  }
+
+  if (command === "تواصل") {
+    const dev = DEVELOPERS[0];
+    return safeSend(api, threadID, messageID, formatBox("تواصل مع المطور 𝐂𝐎𝐍𝐓𝐀𝐂𝐓", [`تواصل مباشرة عبر: ${dev.url}`]));
+  }
+
+  if (command === "بلاغ") {
+    const text = args.join(" ").trim();
+    if (!text) return safeSend(api, threadID, messageID, formatBox("إبلاغ عن خطأ", ["اكتب: /بلاغ + وصف الخطأ"]));
+    reportsData.bugs.push({ by: user.name, text, date: new Date().toISOString() });
+    saveReports();
+    return safeSend(api, threadID, messageID, formatBox("إبلاغ عن خطأ", ["تم تسجيل البلاغ بنجاح."]));
+  }
+
+  if (command === "اقتراح") {
+    const text = args.join(" ").trim();
+    if (!text) return safeSend(api, threadID, messageID, formatBox("اقتراح", ["اكتب: /اقتراح + فكرتك"]));
+    reportsData.suggestions.push({ by: user.name, text, date: new Date().toISOString() });
+    saveReports();
+    return safeSend(api, threadID, messageID, formatBox("اقتراح", ["تم تسجيل اقتراحك بنجاح."]));
+  }
+
+  if (["الاصدار", "version"].includes(command)) {
+    return safeSend(api, threadID, messageID, formatBox("إصدار البوت 𝐕𝐄𝐑𝐒𝐈𝐎𝐍", [`النسخة: ${BOT_VERSION}`, `البادئة: ${PREFIX}`]));
+  }
+
+  if (command === "المجموعات") {
+    const lines = reportsData.groups.length
+      ? reportsData.groups.map((g, i) => `${i + 1}_ ${g.name}`)
+      : ["لا توجد مجموعات مسجلة بعد."];
+    return safeSend(api, threadID, messageID, formatBox("قائمة المجموعات", lines));
   }
 
   if (command === "متجر") {
-    return sendEmeraldCard(
+    return safeSend(
       api,
       threadID,
       messageID,
-      "متاجر ريـزي بوت",
-      [
-        "• /ألقاب [1|2] — 31 لقباً فاخراً",
-        "• /شراءلقب [رقم]",
-        "• /أسلحة — الأسلحة والدروع",
-        "• /شراءسلاح [رقم] | /شراءدرع [رقم]"
-      ],
-      "المتجر"
+      formatBox("متاجر ريـزي بوت", [
+        "1_ /ألقاب [1|2|3] — 31 لقباً فاخراً",
+        "2_ /شراء_لقب [رقم]",
+        "3_ /أسلحة — الأسلحة والدروع",
+        "4_ /شراء_سلاح [رقم] | /شراء_درع [رقم]"
+      ])
     );
   }
 
-  if (command === "ألقاب" || command === "القاب") {
-    const page = Number(args[0]) === 2 ? 2 : 1;
-    const slice = page === 1 ? TITLES_SHOP.slice(0, 10) : TITLES_SHOP.slice(10, 20);
-    const lines = slice.map((t) => `${t.id}. ${t.name} — ${t.price} (+${t.atk + t.def})`);
-    return sendEmeraldCard(api, threadID, messageID, `متجر الألقاب (${page}/3)`, lines, "الألقاب");
+  if (["القاب", "ألقاب"].includes(command)) {
+    const page = [1, 2, 3].includes(Number(args[0])) ? Number(args[0]) : 1;
+    const start = (page - 1) * 11;
+    const slice = TITLES_SHOP.slice(start, start + 11);
+    const lines = slice.map((t) => `${t.id}_ ${t.name} — ${t.price} (+${t.atk + t.def})`);
+    return safeSend(api, threadID, messageID, formatBox(`متجر الألقاب (${page}/3)`, lines));
   }
 
-  if (command === "شراءلقب") {
+  if (["شراءلقب", "شراء_لقب"].includes(command)) {
     const item = TITLES_SHOP.find((t) => t.id === Number(args[0]));
     if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الألقاب", ["رقم غير صحيح أو رصيد غير كافٍ."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "shopBuy", "shopBuy", "الشراء", true)) {
+      saveStore();
+      return;
+    }
     user.balance -= item.price;
     if (!user.titles.includes(item.name)) user.titles.push(item.name);
     saveStore();
-    return sendEmeraldCard(api, threadID, messageID, "تم شراء اللقب", [`اللقب: ${item.name}`, `الرصيد المتبقي: ${user.balance}`], "الألقاب");
+    return safeSend(api, threadID, messageID, formatBox("تم شراء اللقب", [`اللقب: ${item.name}`, `الرصيد المتبقي: ${user.balance}`]));
   }
 
-  if (command === "أسلحة" || command === "اسلحة") {
+  if (["اسلحة", "أسلحة"].includes(command)) {
     const lines = [
-      ...WEAPONS_SHOP.map((w) => `⚔️ ${w.id}. ${w.name} — ${w.price} (+${w.power})`),
-      ...SHIELDS_SHOP.map((s) => `🛡️ ${s.id}. ${s.name} — ${s.price} (${s.protectPct}%/${s.hours}س)`)
+      ...WEAPONS_SHOP.map((w) => `⚔️ ${w.id}_ ${w.name} — ${w.price} (+${w.power})`),
+      ...SHIELDS_SHOP.map((s) => `🛡️ ${s.id}_ ${s.name} — ${s.price} (${s.protectPct}%/${s.hours}س)`)
     ];
-    return sendEmeraldCard(api, threadID, messageID, "متجر الأسلحة والدروع", lines, "الترسانة");
+    return safeSend(api, threadID, messageID, formatBox("متجر الأسلحة والدروع", lines));
   }
 
   if (["شراءسلاح", "شراء_سلاح"].includes(command)) {
     const item = WEAPONS_SHOP.find((w) => w.id === Number(args[0]));
     if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["رقم غير صحيح أو رصيد غير كافٍ."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "shopBuy", "shopBuy", "الشراء", true)) {
+      saveStore();
+      return;
+    }
     user.balance -= item.price;
     user.weapons.push(item.name);
     saveStore();
-    return sendEmeraldCard(api, threadID, messageID, "تم شراء السلاح", [`السلاح: ${item.name}`, `قوة إضافية: +${item.power}`], "الترسانة");
+    return safeSend(api, threadID, messageID, formatBox("تم شراء السلاح", [`السلاح: ${item.name}`, `قوة إضافية: +${item.power}`]));
   }
 
   if (["شراءدرع", "شراء_درع"].includes(command)) {
     const item = SHIELDS_SHOP.find((s) => s.id === Number(args[0]));
     if (!item || user.balance < item.price) return safeSend(api, threadID, messageID, formatBox("الترسانة", ["رقم غير صحيح أو رصيد غير كافٍ."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "shopBuy", "shopBuy", "الشراء", true)) {
+      saveStore();
+      return;
+    }
     user.balance -= item.price;
     user.shields.push(item.name);
     user.shieldExpiresAt = Date.now() + item.hours * 3600000;
     saveStore();
-    return sendEmeraldCard(api, threadID, messageID, "تم تفعيل الدرع", [`الدرع: ${item.name}`, `الحماية: ${item.protectPct}% لمدة ${item.hours}س`], "الترسانة");
+    return safeSend(api, threadID, messageID, formatBox("تم تفعيل الدرع", [`الدرع: ${item.name}`, `الحماية: ${item.protectPct}% لمدة ${item.hours}س`]));
   }
 
   if (command === "حجرة") {
@@ -1094,14 +1336,13 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
     return safeSend(api, threadID, messageID, formatBox("حجرة ورقة مقص 𝐑𝐎𝐂𝐊 𝐏𝐀𝐏𝐄𝐑 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒", [
       "1_حجرة 𝐑𝐎𝐂𝐊 (🪨)",
       "2_ورقة 𝐏𝐀𝐏𝐄𝐑 (📄)",
-      "3_مقص 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)",
-      "أرسل الرقم الذي اخترته"
-    ]));
+      "3_مقص 𝐒𝐂𝐈𝐒𝐒𝐎𝐑𝐒 (✂️)"
+    ], "اڪتب رقم الامر المراد استعماله•-•🪷✨"));
   }
 
   if (command === "تخمين") {
     guessGames.set(sessionKey, { target: Math.floor(Math.random() * 100) + 1, tries: 0 });
-    return safeSend(api, threadID, messageID, formatBox("تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑", ["اخترت رقماً من 1 إلى 100 (🔢)", "خمن الرقم وأرسله"]));
+    return safeSend(api, threadID, messageID, formatBox("تخمين الرقم 𝐆𝐔𝐄𝐒𝐒 𝐍𝐔𝐌𝐁𝐄𝐑", ["اخترت رقماً من 1 إلى 100 (🔢)", "أرسل تخمينك الآن."]));
   }
 
   if (["اكس_او", "اكساو", "xo"].includes(command)) {
@@ -1125,7 +1366,7 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
     return safeSend(api, threadID, messageID, formatBox("نسبة الحب", [`${a} ❤️ ${b}`, `النسبة: ${Math.floor(Math.random() * 101)}%`]));
   }
 
-  if (command === "زخرفة" || command === "زخرف") {
+  if (["زخرفة", "زخرف"].includes(command)) {
     const raw = args.join(" ").trim();
     if (!raw) return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", ["اكتب: /زخرفة + النص"]));
     return safeSend(api, threadID, messageID, formatBox("زخرفة 𝐃𝐄𝐂𝐎𝐑", [`✦ ${raw} ✦`, `❖ ــ ${raw.split(/\s+/).join("ـ")} ــ ❖`]));
@@ -1135,22 +1376,31 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
     const newName = args.join(" ").trim();
     if (!newName || newName.length > 24) return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", ["اكتب اسماً حتى 24 حرفاً."]));
     user.name = newName;
+    user.nameFetched = true;
     saveStore();
     return safeSend(api, threadID, messageID, formatBox("تغيير الاسم", [`تم التحديث: ${newName}`]));
   }
 
-  if (["حالةالسيرفر", "حالة_السيرفر", "uptime"].includes(command)) {
-    return safeSend(api, threadID, messageID, formatBox("حالة السيرفر", [`النسخة: ${BOT_VERSION}`, `التشغيل: ${formatDuration(Date.now() - BOT_START_TIME)}`, `اللاعبون: ${Object.keys(store).length}`]));
+  if (["حالةالسيرفر", "uptime"].includes(command)) {
+    return safeSend(api, threadID, messageID, formatBox("حالة السيرفر", [
+      `النسخة: ${BOT_VERSION}`,
+      `التشغيل: ${formatDuration(Date.now() - BOT_START_TIME)}`,
+      `اللاعبون: ${Object.keys(store).length}`
+    ]));
   }
 
   if (command === "مبارزة") {
     const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
     if (!targetId || String(targetId) === senderID) return safeSend(api, threadID, messageID, formatBox("المبارزة", ["رد على رسالة الخصم."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "pvp", "pvp", "المبارزة", true)) {
+      saveStore();
+      return;
+    }
     const rival = getUser(targetId);
     const winner = calcPower(user) * Math.random() >= calcPower(rival) * Math.random() ? user : rival;
     winner.balance += 1200;
     saveStore();
-    return sendEmeraldCard(api, threadID, messageID, "نتيجة المبارزة", [`🏆 الفائز: ${winner.name}`, "الجائزة: +1200 عملة"], "PVP");
+    return safeSend(api, threadID, messageID, formatBox("نتيجة المبارزة", [`🏆 الفائز: ${winner.name}`, "الجائزة: +1200 عملة"]));
   }
 
   if (command === "ريزي") return safeSend(api, threadID, messageID, formatBox("ريزي 🌿", [rizeCuteReply(args.join(" "))]));
@@ -1164,21 +1414,26 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
   }
 
   if (["الصلاة", "الصلاه", "مواقيت"].includes(command)) return safeSend(api, threadID, messageID, formatBox("مواقيت الصلاة", Object.entries(PRAYER_TIMES).map(([c, t]) => `${c}: ${t}`)));
-  if (["اذكارالصباح", "اذكار_الصباح"].includes(command)) return safeSend(api, threadID, messageID, formatBox("أذكار الصباح (🌅)", MORNING_ADHKAR));
-  if (["اذكارالمساء", "اذكار_المساء"].includes(command)) return safeSend(api, threadID, messageID, formatBox("أذكار المساء (🌙)", EVENING_ADHKAR));
+  if (command === "اذكارالصباح") return safeSend(api, threadID, messageID, formatBox("أذكار الصباح (🌅)", MORNING_ADHKAR));
+  if (command === "اذكارالمساء") return safeSend(api, threadID, messageID, formatBox("أذكار المساء (🌙)", EVENING_ADHKAR));
   if (command === "اية") return safeSend(api, threadID, messageID, formatBox("آية عشوائية", ["﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾", "[الشرح: 6]"]));
   if (command === "حديث") return safeSend(api, threadID, messageID, formatBox("حديث عشوائي", ["«إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى»", "متفق عليه"]));
 
   if (command === "حسابي") {
-    return sendEmeraldCard(api, threadID, messageID, `حساب ${user.name}`, [
+    return safeSend(api, threadID, messageID, formatBox(`حساب ${user.name}`, [
       `اللفل: ${user.level}/99 | القوة: ${calcPower(user)}`,
       `الرصيد: ${user.balance} | الخزنة: ${user.vault}`,
       `الحالة: ${wealthStatus(user.balance)}`,
       `الألقاب: ${user.titles.length}`
-    ], "البنك");
+    ]));
   }
 
   if (command === "عمل") {
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "work", "work", "العمل", false)) {
+      saveStore();
+      return;
+    }
+    user.lastWork = Date.now();
     const job = pickRandom(JOBS_LIST);
     const pay = Math.floor(Math.random() * (job.payMax - job.payMin + 1)) + job.payMin;
     user.balance += pay;
@@ -1188,16 +1443,104 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
   }
 
   if (command === "هدية") {
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "daily", "daily", "الهدية", false)) {
+      saveStore();
+      return;
+    }
+    user.lastDaily = Date.now();
     const gift = Math.floor(Math.random() * 1500) + 500;
     user.balance += gift;
     saveStore();
     return safeSend(api, threadID, messageID, formatBox("هدية يومية", [`+${gift}`, `الرصيد: ${user.balance}`]));
   }
 
+  if (command === "سطو") {
+    const now = Date.now();
+    if ((user.jailUntil || 0) > now) {
+      return safeSend(api, threadID, messageID, formatBox("السجن", [
+        `أنت مسجون، المتبقي: ${formatDuration(user.jailUntil - now)}`,
+        "استخدم /رشوة [المبلغ] للخروج."
+      ]));
+    }
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "robBank", "robBank", "السطو", false)) {
+      saveStore();
+      return;
+    }
+    user.lastRobBank = now;
+    if (Math.random() < 0.45) {
+      const loot = Math.floor(Math.random() * 4500) + 1500;
+      user.balance += loot;
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("سطو ناجح", [`غنيمة البنك: +${loot} عملة`]));
+    }
+    user.jailUntil = now + 30 * 60 * 1000;
+    saveStore();
+    return safeSend(api, threadID, messageID, formatBox("فشل السطو", ["تم القبض عليك وسجنك 30 دقيقة."]));
+  }
+
+  if (command === "رشوة") {
+    const now = Date.now();
+    if ((user.jailUntil || 0) <= now) return safeSend(api, threadID, messageID, formatBox("الرشوة", ["لست مسجوناً حالياً."]));
+    const bribe = Number(args[0]);
+    if (!bribe || bribe < 1000 || user.balance < bribe) return safeSend(api, threadID, messageID, formatBox("الرشوة", ["الحد الأدنى للرشوة 1000 عملة."]));
+    user.balance -= bribe;
+    if (Math.random() < Math.min(0.9, bribe / 8000)) {
+      user.jailUntil = 0;
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("الرشوة", ["تم قبول الرشوة وخروجك من السجن."]));
+    }
+    saveStore();
+    return safeSend(api, threadID, messageID, formatBox("الرشوة", ["رُفضت الرشوة وخسرت المبلغ."]));
+  }
+
+  if (command === "رهان") {
+    const amt = Number(args[0]);
+    if (!amt || amt < 7000 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("الرهان", ["الحد الأدنى للرهان 7000 عملة."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "bet", "bet", "الرهان", true)) {
+      saveStore();
+      return;
+    }
+    if (Math.random() < 0.5) {
+      user.balance += amt;
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("الرهان", [`ربحت! +${amt} عملة`]));
+    }
+    user.balance -= amt;
+    saveStore();
+    return safeSend(api, threadID, messageID, formatBox("الرهان", [`خسرت! -${amt} عملة`]));
+  }
+
+  if (command === "سرقة") {
+    const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
+    if (!targetId || String(targetId) === senderID) return safeSend(api, threadID, messageID, formatBox("السرقة", ["رد على رسالة الضحية."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "steal", "steal", "السرقة", true)) {
+      saveStore();
+      return;
+    }
+    const victim = getUser(targetId);
+    if ((victim.shieldExpiresAt || 0) > Date.now()) {
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("السرقة", [`${victim.name} محمي بدرع نشط.`]));
+    }
+    const stolen = Math.min(victim.vault, Math.floor(Math.random() * 1200) + 200);
+    if (stolen <= 0) {
+      saveStore();
+      return safeSend(api, threadID, messageID, formatBox("السرقة", ["خزنة الضحية فارغة."]));
+    }
+    victim.vault -= stolen;
+    user.balance += stolen;
+    saveStore();
+    return safeSend(api, threadID, messageID, formatBox("السرقة", [`سرقت ${stolen} من خزنة ${victim.name}.`]));
+  }
+
   if (command === "تحويل") {
     const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
     const amt = Number(event.messageReply ? args[0] : args[1]);
     if (!targetId || !amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("التحويل", ["بيانات أو رصيد غير صحيح."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "transfer", "transfer", "التحويل", true)) {
+      saveStore();
+      return;
+    }
     const recipient = getUser(targetId);
     user.balance -= amt;
     recipient.balance += amt;
@@ -1208,6 +1551,10 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
   if (["ايداع", "إيداع"].includes(command)) {
     const amt = args[0] === "الكل" ? user.balance : Number(args[0]);
     if (!amt || amt <= 0 || user.balance < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "vaultOps", "vaultOps", "الخزنة", true)) {
+      saveStore();
+      return;
+    }
     user.balance -= amt;
     user.vault += amt;
     saveStore();
@@ -1217,6 +1564,10 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
   if (command === "سحب") {
     const amt = args[0] === "الكل" ? user.vault : Number(args[0]);
     if (!amt || amt <= 0 || user.vault < amt) return safeSend(api, threadID, messageID, formatBox("الخزنة", ["مبلغ غير صحيح."]));
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "vaultOps", "vaultOps", "الخزنة", true)) {
+      saveStore();
+      return;
+    }
     user.vault -= amt;
     user.balance += amt;
     saveStore();
@@ -1230,7 +1581,7 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
       user.farm = { owned: true, level: 1, lastCollect: Date.now(), accumulated: 0 };
       saveStore();
     }
-    return sendEmeraldCard(api, threadID, messageID, `مزرعة — لفل ${user.farm.level}`, [`المخزون: ${user.farm.accumulated}`], "المزرعة");
+    return safeSend(api, threadID, messageID, formatBox(`مزرعة — لفل ${user.farm.level}`, [`المخزون: ${user.farm.accumulated}`]));
   }
 
   if (command === "ترقية") {
@@ -1244,6 +1595,10 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
   }
 
   if (command === "حصاد") {
+    if (!checkAndSetCooldown(api, threadID, messageID, user, "harvest", "harvest", "الحصاد", true)) {
+      saveStore();
+      return;
+    }
     const gain = user.farm.accumulated || 0;
     user.farm.accumulated = 0;
     user.balance += gain;
@@ -1251,19 +1606,101 @@ async function executeCommand(api, event, threadID, messageID, senderID, user, i
     return safeSend(api, threadID, messageID, formatBox("الحصاد", [`+${gain}`]));
   }
 
-  if (["تصنيف_لفل", "تصنيف_مال", "تصنيف_قوة"].includes(command)) {
+  if (["تصنيفلفل", "تصنيفمال", "تصنيفقوة"].includes(command)) {
     const entries = Object.values(store).map((u) => ({ name: u.name, level: u.level, wealth: u.balance + u.vault, power: calcPower(u) }));
-    const key = command === "تصنيف_لفل" ? "level" : command === "تصنيف_مال" ? "wealth" : "power";
+    const key = command === "تصنيفلفل" ? "level" : command === "تصنيفمال" ? "wealth" : "power";
     entries.sort((a, b) => b[key] - a[key]);
-    return sendEmeraldCard(api, threadID, messageID, "التصنيف", entries.slice(0, 10).map((e, i) => `${i + 1}. ${e.name}: ${e[key]}`), "المتصدرون");
+    return safeSend(api, threadID, messageID, formatBox("التصنيف", entries.slice(0, 10).map((e, i) => `${i + 1}_ ${e.name}: ${e[key]}`)));
   }
 
-  const adminCommands = ["طرد", "حظر", "فكحظر", "كتم", "فككتم", "تثبيت", "حذف", "منشن", "منشنالكل", "حمايةالاسم", "حمايةالوصف", "حمايةالصورة", "حمايةالكنيات"];
+  const adminCommands = [
+    "طرد", "حظر", "فكحظر", "كتم", "فككتم", "تثبيت",
+    "حذفرسالة", "حذف", "منشن", "منشنالكل",
+    "حمايةالاسم", "حمايةالوصف", "حمايةالصورة", "حمايةالكنيات"
+  ];
   if (adminCommands.includes(command)) {
     if (!isAdminNow) return safeSend(api, threadID, messageID, formatBox("صلاحيات", ["هذا الأمر للأدمن فقط."]));
-    if (command === "كتم") { mutedThreads.add(threadID); return safeSend(api, threadID, messageID, formatBox("كتم", ["تم كتم المجموعة."])); }
-    if (command === "فككتم") { mutedThreads.delete(threadID); return safeSend(api, threadID, messageID, formatBox("فك كتم", ["تم إلغاء الكتم."])); }
-    return safeSend(api, threadID, messageID, formatBox("الأدمن", ["تم تنفيذ إعداد المجموعة."]));
+    if (command === "كتم") {
+      mutedThreads.add(threadID);
+      return safeSend(api, threadID, messageID, formatBox("كتم", ["تم كتم المجموعة."]));
+    }
+    if (command === "فككتم") {
+      mutedThreads.delete(threadID);
+      return safeSend(api, threadID, messageID, formatBox("فك_كتم", ["تم إلغاء الكتم."]));
+    }
+    if (command === "طرد") {
+      const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
+      if (!targetId) return safeSend(api, threadID, messageID, formatBox("طرد", ["رد على رسالة العضو أو اكتب الآيدي."]));
+      if (typeof api.removeUserFromGroup === "function") {
+        api.removeUserFromGroup(String(targetId), threadID, () => {});
+      }
+      return safeSend(api, threadID, messageID, formatBox("طرد", [`تم طرد ${targetId}.`]));
+    }
+    if (command === "حظر") {
+      const targetId = (event.messageReply && String(event.messageReply.senderID || "")) || args[0];
+      if (!targetId) return safeSend(api, threadID, messageID, formatBox("حظر", ["رد على رسالة العضو أو اكتب الآيدي."]));
+      getBanSet(threadID).add(String(targetId));
+      if (typeof api.removeUserFromGroup === "function") {
+        api.removeUserFromGroup(String(targetId), threadID, () => {});
+      }
+      return safeSend(api, threadID, messageID, formatBox("حظر", [`تم حظر ${targetId}.`]));
+    }
+    if (command === "فكحظر") {
+      const targetId = args[0];
+      if (!targetId) return safeSend(api, threadID, messageID, formatBox("فك_حظر", ["اكتب الآيدي."]));
+      getBanSet(threadID).delete(String(targetId));
+      return safeSend(api, threadID, messageID, formatBox("فك_حظر", [`تم فك الحظر عن ${targetId}.`]));
+    }
+    if (command === "حذف" || command === "حذفرسالة") {
+      const targetMsgId = event.messageReply && event.messageReply.messageID;
+      if (!targetMsgId) return safeSend(api, threadID, messageID, formatBox("حذف_رسالة", ["رد على الرسالة المراد حذفها."]));
+      if (typeof api.unsendMessage === "function") {
+        api.unsendMessage(String(targetMsgId), () => {});
+      }
+      return;
+    }
+    if (command === "تثبيت") {
+      const targetMsgId = event.messageReply && event.messageReply.messageID;
+      if (!targetMsgId) return safeSend(api, threadID, messageID, formatBox("تثبيت", ["رد على الرسالة المراد تثبيتها."]));
+      if (typeof api.markAsPinned === "function") {
+        api.markAsPinned(String(targetMsgId), true, () => {});
+      }
+      return safeSend(api, threadID, messageID, formatBox("تثبيت", ["تم تثبيت الرسالة."]));
+    }
+    if (command === "منشن" || command === "منشنالكل") {
+      if (typeof api.getThreadInfo === "function") {
+        api.getThreadInfo(threadID, (err, info) => {
+          if (err || !info || !Array.isArray(info.participantIDs)) {
+            return safeSend(api, threadID, messageID, formatBox("منشن_الكل", ["تعذر جلب قائمة الأعضاء."]));
+          }
+          const ids = info.participantIDs.map(String);
+          const mentions = ids.map((id) => ({ tag: "@الجميع", id }));
+          return safeSend(api, threadID, messageID, formatBox("منشن_الكل", [ids.map(() => "@الجميع").join(" ")]), { mentions });
+        });
+        return;
+      }
+      return safeSend(api, threadID, messageID, formatBox("منشن_الكل", ["الميزة غير مدعومة في النسخة الحالية."]));
+    }
+    if (command === "حمايةالاسم") {
+      const prot = getThreadProt(threadID);
+      prot.name = prot.name ? null : args.join(" ") || "حماية";
+      return safeSend(api, threadID, messageID, formatBox("حماية_الاسم", [prot.name ? "تم التفعيل." : "تم الإيقاف."]));
+    }
+    if (command === "حمايةالوصف") {
+      const prot = getThreadProt(threadID);
+      prot.desc = !prot.desc;
+      return safeSend(api, threadID, messageID, formatBox("حماية_الوصف", [prot.desc ? "تم التفعيل." : "تم الإيقاف."]));
+    }
+    if (command === "حمايةالصورة") {
+      const prot = getThreadProt(threadID);
+      prot.photo = !prot.photo;
+      return safeSend(api, threadID, messageID, formatBox("حماية_الصورة", [prot.photo ? "تم التفعيل." : "تم الإيقاف."]));
+    }
+    if (command === "حمايةالكنيات") {
+      const prot = getThreadProt(threadID);
+      prot.nickname = !prot.nickname;
+      return safeSend(api, threadID, messageID, formatBox("حماية_الكنيات", [prot.nickname ? "تم التفعيل." : "تم الإيقاف."]));
+    }
   }
 
   return safeSend(api, threadID, messageID, formatBox("تنبيه", ["أمر غير معروف، اكتب /بوت."]));
@@ -1312,12 +1749,28 @@ function attachBotListeners(api) {
     const text = String(event.body).trim();
     const messageID = event.messageID;
     const user = getUser(senderID);
+    syncFbUserName(api, senderID, user);
+    trackGroup(api, threadID);
     updateFarm(user);
 
     const isAdminNow = await isGroupAdmin(api, threadID, senderID);
     if (mutedThreads.has(threadID) && !isAdminNow) return;
 
     if (!text.startsWith(PREFIX)) {
+      const pending = pendingInput.get(sessionKey);
+      if (pending) {
+        pendingInput.delete(sessionKey);
+        if (pending === "name") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "تغيير_اسم", [text]);
+        if (pending === "decor") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "زخرفة", [text]);
+        if (pending === "love") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "حب", [text]);
+        if (pending === "photo") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "صورة", [text]);
+        if (pending === "pinterest") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "بنترست", [text]);
+        if (pending === "tiktok") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "تيكتوك", [text]);
+        if (pending === "rize") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "ريزي", [text]);
+        if (pending === "bug") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "بلاغ", [text]);
+        if (pending === "suggestion") return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, "اقتراح", [text]);
+      }
+
       if (rpsGames.has(sessionKey) && ["1", "2", "3"].includes(text)) {
         rpsGames.delete(sessionKey);
         const bChoice = Math.floor(Math.random() * 3) + 1;
@@ -1339,12 +1792,20 @@ function attachBotListeners(api) {
         const empty = board.map((v, i) => (v === " " ? i : -1)).filter((i) => i !== -1);
         if (empty.length > 0) board[pickRandom(empty)] = "O";
         if (board.every((v) => v !== " ")) xoGames.delete(sessionKey);
-        return safeSend(api, threadID, messageID, formatBox("اكس او", [`${board[0]||"1"}|${board[1]||"2"}|${board[2]||"3"}`, `${board[3]||"4"}|${board[4]||"5"}|${board[5]||"6"}`, `${board[6]||"7"}|${board[7]||"8"}|${board[8]||"9"}`]));
+        return safeSend(api, threadID, messageID, formatBox("اكس او", [
+          `${board[0] || "1"}|${board[1] || "2"}|${board[2] || "3"}`,
+          `${board[3] || "4"}|${board[4] || "5"}|${board[5] || "6"}`,
+          `${board[6] || "7"}|${board[7] || "8"}|${board[8] || "9"}`
+        ]));
       }
 
       if (quizGames.has(sessionKey) && ["1", "2", "3", "4"].includes(text)) {
         quizGames.delete(sessionKey);
-        if (text === "2") { user.balance += 10; saveStore(); return safeSend(api, threadID, messageID, formatBox("اسئلة", ["صحيح! طوكيو (+10 عملات)"])); }
+        if (text === "2") {
+          user.balance += 10;
+          saveStore();
+          return safeSend(api, threadID, messageID, formatBox("اسئلة", ["صحيح! طوكيو (+10 عملات)"]));
+        }
         return safeSend(api, threadID, messageID, formatBox("اسئلة", ["خطأ! الصحيحة: 2_طوكيو"]));
       }
 
@@ -1369,7 +1830,7 @@ function attachBotListeners(api) {
           if (catText) return sendMenu(api, threadID, messageID, catText, text);
           return;
         }
-        const action = subOptionAction(replyCtx, text);
+        const action = subOptionAction(replyCtx, text, sessionKey);
         if (!action) return;
         if (action.startsWith("CMD:")) return executeCommand(api, event, threadID, messageID, senderID, user, isAdminNow, action.slice(4), []);
         return safeSend(api, threadID, messageID, action);
